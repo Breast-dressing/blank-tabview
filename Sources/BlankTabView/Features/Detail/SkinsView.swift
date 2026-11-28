@@ -394,7 +394,6 @@ struct SkinTileCell: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .frame(height: 13)
         }
     }
 }
