@@ -196,7 +196,7 @@ struct RankMemberRow: View {
                 // 第三行：原来的副文案（DescList，caption2 最小说明字号）。
                 if !item.descTexts.isEmpty {
                     Text(item.descTexts.joined(separator: "  "))
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
