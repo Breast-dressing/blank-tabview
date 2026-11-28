@@ -67,7 +67,8 @@ struct DetailSeriesCard<Content: View>: View {
                                     .font(.footnote)
                                     .monospacedDigit()
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(.footnote)
+                                    .fontWeight(.semibold)
                             }
                             .foregroundStyle(.secondary)
                             .contentShape(Rectangle())

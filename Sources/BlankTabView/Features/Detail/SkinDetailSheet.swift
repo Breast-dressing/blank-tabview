@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-extension SkinItem: Identifiable {}
-
 /// 单个皮肤详情：和奖章详情共用同一套弹窗外壳与内容骨架。
 struct SkinDetailSheet: View {
     let skin: SkinItem
@@ -47,7 +45,6 @@ struct SkinDetailSheet: View {
             ) {
                 DetailSheetImage(image: image)
             }
-            .navigationTitle(skin.name.isEmpty ? "皮肤详情" : skin.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
