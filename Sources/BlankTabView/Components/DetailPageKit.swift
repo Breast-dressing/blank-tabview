@@ -53,7 +53,7 @@ struct DetailSeriesCard<Content: View>: View {
             if !title.isEmpty || trailing != nil {
                 HStack(spacing: 6) {
                     Text(title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.headline)
                         .lineLimit(1)
 
                     Spacer(minLength: 8)
@@ -64,7 +64,7 @@ struct DetailSeriesCard<Content: View>: View {
                         } label: {
                             HStack(spacing: 2) {
                                 Text(trailing)
-                                    .font(.system(size: 14))
+                                    .font(.footnote)
                                     .monospacedDigit()
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 14, weight: .semibold))
