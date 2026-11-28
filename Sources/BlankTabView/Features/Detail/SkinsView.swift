@@ -385,12 +385,13 @@ struct SkinTileCell: View {
             }
 
             Text(skin.name)
-                .font(.system(size: 12, weight: .medium))
+                .font(.subheadline)
+                .fontWeight(.medium)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
             Text(skin.isUnlocked ? skin.subtitle : "待解锁")
-                .font(.system(size: 10))
+                .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .frame(height: 13)
