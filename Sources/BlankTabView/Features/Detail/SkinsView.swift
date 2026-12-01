@@ -36,14 +36,15 @@ final class SkinsModel: ObservableObject {
     @Published private(set) var member: Member
     @Published private(set) var artistName = ""
 
-    init(memberId: String, medalId: String, medalName: String, scheme: String) {
+    init(memberId: String, medalId: String, medalName: String, scheme: String, seedMember: Member? = nil) {
         self.memberId = memberId
         self.medalId = medalId
         self.medalName = medalName
         self.scheme = scheme
         let canonical = MemberId.canonical(memberId)
         self.isOwner = !canonical.isEmpty && canonical == AppServices.shared.store.selectedMemberId
-        self.member = AppServices.shared.member(memberId)
+        // 非家族成员（榜单进入）本地没有成员记录，用上游带过来的成员信息兜住头像与名字。
+        self.member = seedMember ?? AppServices.shared.member(memberId)
     }
 
     func stop() { flag.on = false }
@@ -164,9 +165,15 @@ struct SkinsView: View {
     @State private var editDraft = ""
     @Namespace private var zoomNS
 
-    init(memberId: String, medalId: String, medalName: String, scheme: String) {
+    init(memberId: String, medalId: String, medalName: String, scheme: String, seedMember: Member? = nil) {
         _model = StateObject(
-            wrappedValue: SkinsModel(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
+            wrappedValue: SkinsModel(
+                memberId: memberId,
+                medalId: medalId,
+                medalName: medalName,
+                scheme: scheme,
+                seedMember: seedMember
+            )
         )
     }
 
@@ -331,12 +338,11 @@ struct SkinSeriesPage: View {
                 StateNotice(title: "这个系列还没有皮肤")
                     .padding(.horizontal, 16)
             } else {
-                DetailSeriesCard(title: seriesName) {
-                    SkinTileGrid(items: skins.sorted { $0.seq < $1.seq }, zoomNamespace: zoomNS) { skin in
-                        guard !dismissLock else { return }
-                        selectedSkin = skin
-                    }
+                SkinTileGrid(items: skins.sorted { $0.seq < $1.seq }, zoomNamespace: zoomNS) { skin in
+                    guard !dismissLock else { return }
+                    selectedSkin = skin
                 }
+                .padding(.horizontal, 16)
             }
         }
         .navigationTitle(seriesName)
