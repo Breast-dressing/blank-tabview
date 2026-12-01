@@ -350,7 +350,6 @@ struct SkinSeriesPage: View {
                 .padding(.horizontal, 16)
             }
         }
-        .navigationTitle(seriesName)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedSkin, onDismiss: unlockDelay) { skin in
             SkinDetailSheet(
