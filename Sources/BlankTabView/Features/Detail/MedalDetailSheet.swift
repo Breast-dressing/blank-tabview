@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 奖章详情：与皮肤详情完全同一套弹窗外壳、媒体高度、两行文本与「打开」按钮。
+/// 奖章详情：与皮肤详情共用同一个弹窗外壳 `DetailSheetShell`（标题栏、媒体区、两行文本、玻璃「打开」按钮）。
 /// 同一枚勋章有多个分级时，弹窗内左右滑动切换，编号随当前分级变化。
 struct MedalDetailSheet: View {
     let memberId: String
@@ -10,7 +10,6 @@ struct MedalDetailSheet: View {
     /// 截图 / 调试时直接喂分级数据，跳过网络。
     var demoLevels: [MedalLevel]? = nil
 
-    @Environment(\.dismiss) private var dismiss
     @State private var levels: [MedalLevel] = []
     @State private var numbers = MedalDetailNumbers()
     @State private var index = 0
@@ -66,39 +65,23 @@ struct MedalDetailSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            DetailSheetContent(
-                primary: primaryText,
-                secondary: secondaryText,
-                onOpen: open
-            ) {
-                TabView(selection: $index) {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { offset, level in
-                        MedalLevelPage(level: level, fallbackURL: offset == 0 ? target.imageUrl : "")
-                            .tag(offset)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-            }
-            .navigationTitle(target.medalName.isEmpty ? "勋章详情" : target.medalName)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: target.medalName) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
+        DetailSheetShell(
+            title: target.medalName.isEmpty ? "勋章详情" : target.medalName,
+            primary: primaryText,
+            secondary: secondaryText,
+            shareText: target.medalName,
+            zoomID: target.medalId,
+            zoomNamespace: zoomNamespace,
+            onOpen: open
+        ) {
+            TabView(selection: $index) {
+                ForEach(Array(pages.enumerated()), id: \.offset) { offset, level in
+                    MedalLevelPage(level: level, fallbackURL: offset == 0 ? target.imageUrl : "")
+                        .tag(offset)
                 }
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
-        .detailSheetChrome(height: DetailSheetMetrics.height, cornerRadius: 36)
-        .zoomNavigationTransitionIfAvailable(id: target.medalId, in: zoomNamespace)
         .task { await load() }
     }
 
