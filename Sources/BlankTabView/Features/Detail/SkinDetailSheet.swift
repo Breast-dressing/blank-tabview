@@ -3,7 +3,7 @@ import UIKit
 
 extension SkinItem: Identifiable {}
 
-/// 单个皮肤详情：和奖章详情共用同一套弹窗外壳与内容骨架。
+/// 单个皮肤详情：与奖章详情共用同一个弹窗外壳 `DetailSheetShell`。
 struct SkinDetailSheet: View {
     let skin: SkinItem
     let seriesName: String
@@ -12,7 +12,6 @@ struct SkinDetailSheet: View {
     /// 截图 / 调试时用本地图片，避免依赖网络。
     var localImage: UIImage? = nil
 
-    @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
 
     private var link: String {
@@ -27,9 +26,11 @@ struct SkinDetailSheet: View {
         skin.name.isEmpty ? "-" : skin.name
     }
 
-    /// 限定编号（没有就取获得时间）统一放到「已获得人数」前面，字号字重与人数一致。
+    /// 限定编号（没有就取获得时间）放在「已获得人数」前面，字号字重与人数一致。
+    /// 未获得时既没有编号也没有获得时间，直接显示「未获得」。
     private var secondaryText: String {
         let count = skin.userCount > 0 ? "\(Fmt.thousands(skin.userCount)) 人已获得" : "- 人已获得"
+        guard skin.isUnlocked else { return "未获得  \(count)" }
         let label = skin.seqNo.isEmpty ? skin.unlockedDate : skin.seqNo
         return label.isEmpty ? count : "\(label)  \(count)"
     }
@@ -39,34 +40,17 @@ struct SkinDetailSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            DetailSheetContent(
-                primary: primaryText,
-                secondary: secondaryText,
-                onOpen: openInQQMusic
-            ) {
-                DetailSheetImage(image: image)
-            }
-            .navigationTitle(seriesName)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: shareURL) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                }
-            }
+        DetailSheetShell(
+            title: seriesName,
+            primary: primaryText,
+            secondary: secondaryText,
+            shareURL: shareURL,
+            zoomID: skin.id,
+            zoomNamespace: zoomNamespace,
+            onOpen: openInQQMusic
+        ) {
+            DetailSheetImage(image: image)
         }
-        // 高度固定，不随图片比例变化。
-        .detailSheetChrome(height: DetailSheetMetrics.height, cornerRadius: 36)
-        .zoomNavigationTransitionIfAvailable(id: skin.id, in: zoomNamespace)
         .task(id: skin.pic) {
             if let localImage {
                 image = localImage

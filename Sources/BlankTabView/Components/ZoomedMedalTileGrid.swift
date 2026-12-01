@@ -28,10 +28,24 @@ struct MedalSkinTileCell: View {
             .frame(maxWidth: .infinity)
             .frame(height: 86)
             .task(id: item.picUrl) {
-                guard !item.picUrl.isEmpty else { return }
-                let loaded = await RemoteImageLoader.image(for: item.picUrl)
-                image = loaded
-                failed = loaded == nil
+                // 懒加载：只有真正出现在屏幕上的格子才会去加载图片。
+                // 先显示本地存下的原图，再从网络重下一份覆盖本地副本。
+                guard !item.picUrl.isEmpty else {
+                    image = nil
+                    failed = true
+                    return
+                }
+                if let local = ImageFileStore.localImage(for: item.picUrl) {
+                    image = local
+                    failed = false
+                }
+                if let data = await ImageFileStore.displayData(for: item.picUrl),
+                   let fresh = UIImage(data: data) {
+                    image = fresh
+                    failed = false
+                } else if image == nil {
+                    failed = true
+                }
             }
 
             Text(item.name)
