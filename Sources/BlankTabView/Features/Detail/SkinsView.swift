@@ -221,7 +221,7 @@ struct SkinsView: View {
                         }
                         Button(role: .destructive) {
                             hiddenSeries.insert(group.name)
-                            MedalLocalStore.saveHiddenSeries(medalId, Array(hiddenSeries))
+                            MedalLocalStore.saveHiddenSeries(model.medalId, Array(hiddenSeries))
                         } label: {
                             Text("隐藏系列")
                         }
