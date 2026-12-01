@@ -41,18 +41,21 @@ enum ImageFileStore {
         }
     }
 
-    /// 远程地址 → 本地原图路径：已落盘的直接复用，否则下载后落盘。
-    static func localize(_ remote: String) async -> String? {
+    /// 远程地址 → 本地原图路径：已落盘的直接复用（`refresh` 时重新拉一遍覆盖本地原图）。
+    static func localize(_ remote: String, refresh: Bool = false) async -> String? {
         let key = RemoteImageLoader.normalize(remote)
         guard !key.isEmpty else { return nil }
         if RemoteImageLoader.isLocalPath(key) { return key }
-        if let hit = existingPath(for: key) { return hit }
-        guard let data = await RemoteImageLoader.data(for: key) else { return nil }
-        return save(data, for: key)
+        let existing = existingPath(for: key)
+        if let existing, !refresh { return existing }
+        guard let data = await RemoteImageLoader.data(for: key, forceRefresh: refresh) else {
+            return existing
+        }
+        return save(data, for: key) ?? existing
     }
 
     /// 批量落盘（一次 6 张），返回「远程地址 → 本地路径」。
-    static func localize(_ remotes: [String], limit: Int = 6) async -> [String: String] {
+    static func localize(_ remotes: [String], refresh: Bool = false, limit: Int = 6) async -> [String: String] {
         var result: [String: String] = [:]
         var start = 0
         while start < remotes.count {
@@ -60,7 +63,7 @@ enum ImageFileStore {
             start += limit
             await withTaskGroup(of: (String, String?).self) { group in
                 for remote in chunk {
-                    group.addTask { (remote, await localize(remote)) }
+                    group.addTask { (remote, await localize(remote, refresh: refresh)) }
                 }
                 for await (remote, path) in group {
                     if let path { result[remote] = path }

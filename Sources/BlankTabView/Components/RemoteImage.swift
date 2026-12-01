@@ -76,15 +76,25 @@ enum RemoteImageLoader {
     }
 
     /// 原图字节（带请求头）：优先内存里已下载的那份，避免同一张图重复请求。
-    static func data(for raw: String) async -> Data? {
+    /// `forceRefresh` 时不读缓存，直接从网络重下一份（用于刷新本地存下的原图）。
+    static func data(for raw: String, forceRefresh: Bool = false) async -> Data? {
         let key = normalize(raw)
         guard !key.isEmpty else { return nil }
         if isLocalPath(key) {
             return try? Data(contentsOf: URL(fileURLWithPath: key))
         }
-        if let hit = dataCache.object(forKey: key as NSString) { return hit as Data }
-        guard let image = await image(for: key) else { return nil }
-        guard let data = image.jpegData(compressionQuality: 1) else { return nil }
+        if !forceRefresh, let hit = dataCache.object(forKey: key as NSString) { return hit as Data }
+        guard let url = URL(string: key) else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        for (field, value) in QqHttp.browserHeaders {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode ?? 200 < 400,
+              let image = UIImage(data: data) else {
+            return forceRefresh ? dataCache.object(forKey: key as NSString) as Data? : nil
+        }
+        cache.setObject(image, forKey: key as NSString)
         dataCache.setObject(data as NSData, forKey: key as NSString, cost: data.count)
         return data
     }
