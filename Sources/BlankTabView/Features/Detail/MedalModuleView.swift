@@ -107,6 +107,7 @@ final class MedalModuleModel: ObservableObject {
 
 // MARK: - View
 
+/// 乐迷皮肤系列详情页的勋章版：同一套 `DetailPageScaffold` + 三列直接平铺（不用卡片包裹）。
 struct MedalModuleView: View {
     @StateObject private var model: MedalModuleModel
     @State private var pendingPush: ProfileDestination?
@@ -134,32 +135,32 @@ struct MedalModuleView: View {
             )
         ) {
             if model.loading {
-                // 加载中复用同一套卡片 UI，只是喂占位项。
-                DetailSeriesCard(title: "") {
+                // 加载中复用同一套块 UI，只是喂占位项。
+                SeriesSection(title: "") {
                     ZoomedMedalTileGrid(items: MedalsHallView.placeholderItems(ns: 1), zoomNamespace: nil) { _ in }
                 }
             } else if model.items.isEmpty {
                 DetailPageNotice(StateNotice(title: "这个模块还没有勋章"))
             } else {
-                DetailSeriesCard(title: model.moduleName.isEmpty ? "全部" : model.moduleName) {
-                    ZoomedMedalTileGrid(
-                        items: model.items,
-                        zoomNamespace: zoomNS,
-                        onLastAppear: {
-                            // 划到最后一张自动续拉，不再放「加载更多」按钮。
-                            Task { await model.loadMoreIfNeeded() }
-                        }
-                    ) { item in
-                        if let route = model.openTile(item) {
-                            pendingPush = route
-                        }
+                // 与乐迷皮肤系列详情页一致：三列直接平铺，不用卡片包裹。
+                ZoomedMedalTileGrid(
+                    items: model.items,
+                    zoomNamespace: zoomNS,
+                    onLastAppear: {
+                        // 划到最后一张自动续拉，不再放「加载更多」按钮。
+                        Task { await model.loadMoreIfNeeded() }
                     }
+                ) { item in
+                    if let route = model.openTile(item) {
+                        pendingPush = route
+                    }
+                }
+                .padding(.horizontal, 16)
 
-                    if model.loadingMore {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                    }
+                if model.loadingMore {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                 }
             }
 
