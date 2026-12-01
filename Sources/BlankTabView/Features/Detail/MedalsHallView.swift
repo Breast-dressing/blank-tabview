@@ -107,12 +107,42 @@ final class MedalsHallModel: ObservableObject {
             loading = false
             return
         }
+        // 先把上次落盘的「已获得奖章」摆出来（图片是本机原图），再走网络刷新。
+        let snapshot = services.medals.cachedHall(memberId)
+        if let snapshot, !snapshot.tabs.isEmpty {
+            let cachedPage = MedalHallPage(
+                encUin: snapshot.encUin,
+                desc: snapshot.desc,
+                tabs: snapshot.tabs,
+                results: snapshot.results,
+                currentTabId: snapshot.currentTabId
+            )
+            page = cachedPage
+            tabs = snapshot.tabs
+            desc = snapshot.desc
+            results = snapshot.results.map { item in
+                var copy = item
+                if !copy.success { copy.loading = true }
+                return copy
+            }
+            selectedIndex = cachedPage.initialTabIndex
+            loading = false
+        }
         do {
             let page = try await services.medals.hallPage(services.hallURL(memberId), onlyInitial: true)
             self.page = page
             tabs = page.tabs
             desc = page.desc
-            results = page.results
+            var fresh = page.results
+            // 网络没拿到的分类，继续留着落盘里的那份，不把已有内容清掉。
+            if let snapshot, snapshot.tabs.count == fresh.count {
+                for index in fresh.indices where !fresh[index].success {
+                    guard snapshot.results.indices.contains(index) else { continue }
+                    if snapshot.results[index].success { fresh[index] = snapshot.results[index] }
+                }
+                page.results = fresh
+            }
+            results = fresh
             selectedIndex = page.initialTabIndex
             error = nil
         } catch {
