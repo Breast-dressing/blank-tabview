@@ -23,6 +23,52 @@ final class MedalRepository: @unchecked Sendable {
         detailCache.removeAll()
     }
 
+    // MARK: - 已获得奖章快照
+
+    /// 上次落盘的「已获得奖章」（图片是本机原图路径）。
+    func cachedHall(_ memberId: String) -> MedalHallSnapshot? {
+        MedalLocalStore.hallSnapshot(memberId)
+    }
+
+    /// 皮肤 / 奖章的图片一律先落成本地原图，再把本地路径写进缓存与快照。
+    private static func localizeResult(_ result: ModuleTabResult) async -> ModuleTabResult {
+        guard result.success, !result.modules.isEmpty else { return result }
+        var copy = result
+        for mIndex in copy.modules.indices {
+            let remotes = copy.modules[mIndex].items.map(\.picUrl).filter {
+                !$0.isEmpty && !RemoteImageLoader.isLocalPath($0)
+            }
+            guard !remotes.isEmpty else { continue }
+            let localized = await ImageFileStore.localize(remotes)
+            for iIndex in copy.modules[mIndex].items.indices {
+                if let path = localized[copy.modules[mIndex].items[iIndex].picUrl] {
+                    copy.modules[mIndex].items[iIndex].picUrl = path
+                }
+            }
+        }
+        return copy
+    }
+
+    private static func localizePage(_ page: MedalHallPage) async {
+        for index in page.results.indices {
+            let localized = await localizeResult(page.results[index])
+            page.results[index] = localized
+        }
+    }
+
+    private func persistSnapshot(_ page: MedalHallPage) {
+        MedalLocalStore.saveHallSnapshot(
+            page.encUin,
+            MedalHallSnapshot(
+                encUin: page.encUin,
+                desc: page.desc,
+                tabs: page.tabs,
+                results: page.results,
+                currentTabId: page.currentTabId
+            )
+        )
+    }
+
     // MARK: - 勋章馆首页
 
     func hallPage(_ url: String, force: Bool = false, onlyInitial: Bool = false) async throws -> MedalHallPage {
@@ -38,6 +84,8 @@ final class MedalRepository: @unchecked Sendable {
         do {
             let page = try await task.value
             pageInflight[url] = nil
+            await Self.localizePage(page)
+            persistSnapshot(page)
             pageCache[url] = (Date().addingTimeInterval(300), page)
             return page
         } catch {
@@ -57,12 +105,14 @@ final class MedalRepository: @unchecked Sendable {
             for index in pending {
                 let tab = page.results[index].tab
                 group.addTask {
-                    (index, await apiRef.fetchHallTab(encUin: uin, tab: tab))
+                    let fresh = await apiRef.fetchHallTab(encUin: uin, tab: tab)
+                    return (index, await Self.localizeResult(fresh))
                 }
             }
             for await (index, fresh) in group {
                 guard page.results.indices.contains(index) else { continue }
                 page.results[index] = fresh
+                persistSnapshot(page)
                 onUpdate(page)
             }
         }
@@ -73,8 +123,10 @@ final class MedalRepository: @unchecked Sendable {
         guard page.results.indices.contains(index) else {
             return ModuleTabResult(tab: MedalTab(name: "", type: 0, id: 0))
         }
-        let fresh = await api.fetchHallTab(encUin: page.encUin, tab: page.results[index].tab)
+        var fresh = await api.fetchHallTab(encUin: page.encUin, tab: page.results[index].tab)
+        fresh = await Self.localizeResult(fresh)
         page.results[index] = fresh
+        persistSnapshot(page)
         return fresh
     }
 
@@ -204,7 +256,8 @@ final class MedalRepository: @unchecked Sendable {
                 // 连续 50 个空：再复核一遍这 50 个序号（失败与真没皮肤在底层都返回空）。
                 confirms += 1
                 let tail = Array(Swift.max(1, currentSeq - 50)..<currentSeq)
-                let probe = await api.fetchSkinSeqs(uin: uin, seqs: tail, medalId: medalId)
+                var probe = await api.fetchSkinSeqs(uin: uin, seqs: tail, medalId: medalId)
+                probe = await localizeSkinImages(probe)
                 var recovered: [Int: SkinItem] = [:]
                 for skin in probe where !skin.pic.isEmpty {
                     recovered[skin.seq] = skin
@@ -217,7 +270,7 @@ final class MedalRepository: @unchecked Sendable {
                 emptyStreak = 0
                 let skins = sortedSkins(map)
                 onUpdate(skins)
-                store.saveSkinCache(medalId, memberId: uin, skins: skins)
+                persistSkins(skins, medalId: medalId, uin: uin)
                 if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
                 continue
             }
@@ -233,7 +286,7 @@ final class MedalRepository: @unchecked Sendable {
             }
             guard !seqs.isEmpty else { break }
 
-            let result = await api.fetchSkinSeqs(uin: uin, seqs: seqs, medalId: medalId)
+            let result = await localizeSkinImages(await api.fetchSkinSeqs(uin: uin, seqs: seqs, medalId: medalId))
             var got: [Int: SkinItem] = [:]
             for skin in result where !skin.pic.isEmpty {
                 got[skin.seq] = skin
@@ -250,14 +303,38 @@ final class MedalRepository: @unchecked Sendable {
 
             let skins = sortedSkins(map)
             if !skins.isEmpty { onUpdate(skins) }
-            store.saveSkinCache(medalId, memberId: uin, skins: skins)
+            persistSkins(skins, medalId: medalId, uin: uin)
             if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
         }
 
         let skins = sortedSkins(map)
-        store.saveSkinCache(medalId, memberId: uin, skins: skins)
+        persistSkins(skins, medalId: medalId, uin: uin)
         if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
         if !skins.isEmpty { onUpdate(skins) }
+    }
+
+    /// 缓存里只放已经落成本地原图的皮肤：图片直链会过期，不写进磁盘。
+    private func persistSkins(_ skins: [SkinItem], medalId: String, uin: String) {
+        store.saveSkinCache(
+            medalId,
+            memberId: uin,
+            skins: skins.filter { RemoteImageLoader.isLocalPath($0.pic) }
+        )
+    }
+
+    /// 新拉到的皮肤先把图片存成本地原图，`pic` 换成本地路径。
+    private func localizeSkinImages(_ skins: [SkinItem]) async -> [SkinItem] {
+        let remotes = skins.map(\.pic).filter {
+            !$0.isEmpty && !RemoteImageLoader.isLocalPath($0)
+        }
+        guard !remotes.isEmpty else { return skins }
+        let localized = await ImageFileStore.localize(remotes)
+        guard !localized.isEmpty else { return skins }
+        return skins.map { skin in
+            var copy = skin
+            if let path = localized[skin.pic] { copy.pic = path }
+            return copy
+        }
     }
 
     private func sortedSkins(_ map: [Int: SkinItem]) -> [SkinItem] {
