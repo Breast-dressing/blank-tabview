@@ -22,16 +22,16 @@ struct SkinDetailSheet: View {
             + "?_hidehd=1&_fontscale=1&skin_id=\(safeId)&enc_uin=\(safeUin)"
     }
 
-    /// 没有限定编号时，把获得时间放到编号的位置。
+    /// 原来的「限定编号 / 获得时间」位置改为展示皮肤名字。
     private var primaryText: String {
-        if !skin.seqNo.isEmpty { return skin.seqNo }
-        return skin.unlockedDate.isEmpty ? "-" : skin.unlockedDate
+        skin.name.isEmpty ? "-" : skin.name
     }
 
+    /// 限定编号（没有就取获得时间）统一放到「已获得人数」前面，字号字重与人数一致。
     private var secondaryText: String {
         let count = skin.userCount > 0 ? "\(Fmt.thousands(skin.userCount)) 人已获得" : "- 人已获得"
-        if skin.seqNo.isEmpty { return count }
-        return skin.unlockedDate.isEmpty ? count : "\(skin.unlockedDate)  \(count)"
+        let label = skin.seqNo.isEmpty ? skin.unlockedDate : skin.seqNo
+        return label.isEmpty ? count : "\(label)  \(count)"
     }
 
     private var shareURL: URL {
@@ -47,6 +47,7 @@ struct SkinDetailSheet: View {
             ) {
                 DetailSheetImage(image: image)
             }
+            .navigationTitle(seriesName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
