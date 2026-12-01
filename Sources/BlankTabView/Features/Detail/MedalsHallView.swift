@@ -277,7 +277,13 @@ struct MedalsHallView: View {
         case let .medalModule(memberId, moduleId, moduleName, tabName):
             MedalModuleView(memberId: memberId, moduleId: moduleId, moduleName: moduleName, tabName: tabName)
         case let .skins(memberId, medalId, medalName, scheme):
-            SkinsView(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
+            SkinsView(
+                memberId: memberId,
+                medalId: medalId,
+                medalName: medalName,
+                scheme: scheme,
+                seedMember: model.member
+            )
         default:
             EmptyView()
         }
