@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// 原图落盘：皮肤 / 奖章的图片按远程地址下载一次，原样保存成本地文件。
 /// 之后缓存里存的是本地路径而不是图片直链（直链会过期），展示也直接读本地原图。
@@ -71,5 +72,36 @@ enum ImageFileStore {
             }
         }
         return result
+    }
+
+    // MARK: - 展示用（先本地原图，再后台刷新本地副本）
+
+    /// 本地已落盘的原图：`remote` 是图片直链时按地址换算文件名，本身是本地路径时直接读。
+    static func localImage(for remote: String) -> UIImage? {
+        let key = RemoteImageLoader.normalize(remote)
+        guard !key.isEmpty else { return nil }
+        if RemoteImageLoader.isLocalPath(key) { return UIImage(contentsOfFile: key) }
+        guard let existing = existingPath(for: key) else { return nil }
+        return UIImage(contentsOfFile: existing)
+    }
+
+    /// 展示用的原图数据：内存里本次已下过就不再请求；否则从网络重下一份覆盖本地副本。
+    /// 网络失败时退回本地已有的那份，保证页面不会因为刷新失败变空。
+    static func displayData(for remote: String) async -> Data? {
+        let key = RemoteImageLoader.normalize(remote)
+        guard !key.isEmpty else { return nil }
+        if RemoteImageLoader.isLocalPath(key) {
+            return try? Data(contentsOf: URL(fileURLWithPath: key))
+        }
+        if RemoteImageLoader.cached(key) != nil {
+            guard let existing = existingPath(for: key) else { return nil }
+            return try? Data(contentsOf: URL(fileURLWithPath: existing))
+        }
+        guard let data = await RemoteImageLoader.data(for: key, forceRefresh: true) else {
+            guard let existing = existingPath(for: key) else { return nil }
+            return try? Data(contentsOf: URL(fileURLWithPath: existing))
+        }
+        _ = save(data, for: key)
+        return data
     }
 }
