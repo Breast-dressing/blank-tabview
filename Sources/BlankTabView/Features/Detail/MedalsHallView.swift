@@ -107,7 +107,7 @@ final class MedalsHallModel: ObservableObject {
             loading = false
             return
         }
-        // 先把上次落盘的「已获得奖章」摆出来（图片是本机原图），再走网络刷新。
+        // 先把上次落盘的「已获得奖章」摆出来（图片按本机原图展示），再走网络刷新。
         let snapshot = services.medals.cachedHall(memberId)
         if let snapshot, !snapshot.tabs.isEmpty {
             let cachedPage = MedalHallPage(
@@ -188,6 +188,8 @@ final class MedalsHallModel: ObservableObject {
 
 // MARK: - View
 
+/// 「已获得奖章」页：与乐迷皮肤页同一套页面代码（DetailPageScaffold + SeriesSection + 三列格），
+/// 只是不用卡片包裹；分类 Tab 切到哪一页就只加载那一页的系列缩略图。
 struct MedalsHallView: View {
     @StateObject private var model: MedalsHallModel
     @State private var pendingPush: ProfileDestination?
@@ -221,7 +223,7 @@ struct MedalsHallView: View {
             }
 
             if showsPlaceholders {
-                // 加载中也用同一套卡片 UI，只是喂占位项。
+                // 加载中也用同一套块 UI，只是喂占位项。
                 ForEach(0..<2, id: \.self) { index in
                     placeholderCard(ns: index)
                 }
@@ -264,9 +266,9 @@ struct MedalsHallView: View {
         }
     }
 
-    /// 加载中的占位卡：与真实卡完全同一套组件，只是数据为空。
+    /// 加载中的占位：与真实块完全同一套组件，只是数据为空。
     private func placeholderCard(ns: Int) -> some View {
-        DetailSeriesCard(title: "") {
+        SeriesSection(title: "") {
             ZoomedMedalTileGrid(items: Self.placeholderItems(ns: ns), zoomNamespace: nil) { _ in }
         }
     }
@@ -279,9 +281,9 @@ struct MedalsHallView: View {
         }
     }
 
-    /// 卡片：与乐迷皮肤页的系列卡同一套（标题 + 「全部」+ 三列奖章）。
+    /// 系列块：与系列详情页同一套（标题 + 「全部」+ 三列奖章，不用卡片包裹，也不能改名 / 隐藏）。
     private func moduleCard(_ module: MedalModule, tabName: String) -> some View {
-        DetailSeriesCard(
+        SeriesSection(
             title: module.moduleName.isEmpty ? "模块 \(module.moduleId)" : module.moduleName,
             trailing: module.moduleId.isEmpty ? nil : "全部",
             onTrailingTap: module.moduleId.isEmpty ? nil : {
