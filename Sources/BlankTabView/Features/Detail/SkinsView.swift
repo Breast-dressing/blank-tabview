@@ -158,8 +158,8 @@ struct SkinsView: View {
     @State private var pendingSeries: ProfileDestination?
     /// 刚关掉弹窗的 0.4 秒内不接收新的点击，避免关闭动画中再开另一个弹窗。
     @State private var dismissLock = false
-    /// 长按系列卡片的「编辑名字 / 隐藏系列」。
-    @State private var renamedSeries: [String: String] = [:]
+    /// 长按系列卡片的「编辑名字 / 隐藏系列」，两者都按勋章存、对所有成员一致生效。
+    @State private var renamedSeries: [String: String]
     /// 隐藏的系列按勋章共享，对所有成员一致生效。
     @State private var hiddenSeries: Set<String>
     @State private var editingSeriesName: String?
@@ -169,6 +169,9 @@ struct SkinsView: View {
     init(memberId: String, medalId: String, medalName: String, scheme: String, seedMember: Member? = nil) {
         _hiddenSeries = State(
             initialValue: Set(MedalLocalStore.hiddenSeries(medalId))
+        )
+        _renamedSeries = State(
+            initialValue: MedalLocalStore.seriesNames(medalId)
         )
         _model = StateObject(
             wrappedValue: SkinsModel(
@@ -192,18 +195,19 @@ struct SkinsView: View {
             )
         ) {
             if model.groups.isEmpty {
-                // 加载中 / 暂无数据都复用同一套卡片 UI，只喂占位项。
+                // 加载中 / 暂无数据都复用同一套块 UI，只喂占位项。
                 ForEach(0..<2, id: \.self) { index in
-                    DetailSeriesCard(title: "") {
+                    SeriesSection(title: "", card: true) {
                         SkinTileGrid(items: Self.placeholderSkins(ns: index), zoomNamespace: nil) { _ in }
                     }
                 }
             } else {
                 ForEach(model.groups.filter { !hiddenSeries.contains($0.name) }) { group in
-                    DetailSeriesCard(
+                    SeriesSection(
                         title: seriesTitle(for: group),
                         trailing: "已收集 \(group.unlockedCount)/\(group.skins.count)",
-                        onTrailingTap: { pendingSeries = route(for: group) }
+                        onTrailingTap: { pendingSeries = route(for: group) },
+                        card: true
                     ) {
                         SkinTileGrid(items: Array(group.skins.prefix(3)), zoomNamespace: zoomNS) { skin in
                             guard !dismissLock else { return }
@@ -258,6 +262,8 @@ struct SkinsView: View {
             Button("保存") {
                 if let key = editingSeriesName {
                     renamedSeries[key] = editDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    // 与「隐藏系列」同一套作用域：按勋章存，不是只对这个成员生效。
+                    MedalLocalStore.saveSeriesNames(model.medalId, renamedSeries)
                 }
                 editingSeriesName = nil
             }
@@ -307,7 +313,7 @@ struct SkinsView: View {
     }
 }
 
-// MARK: - 乐迷皮肤系列页（与乐迷皮肤页同一套 UI，只是只有一组卡片）
+// MARK: - 乐迷皮肤系列页（与乐迷皮肤页同一套 UI，只是只有一组，且不用卡片包裹）
 
 struct SkinSeriesPage: View {
     let member: Member
@@ -343,11 +349,12 @@ struct SkinSeriesPage: View {
                 StateNotice(title: "这个系列还没有皮肤")
                     .padding(.horizontal, 16)
             } else {
-                SkinTileGrid(items: skins.sorted { $0.seq < $1.seq }, zoomNamespace: zoomNS) { skin in
-                    guard !dismissLock else { return }
-                    selectedSkin = skin
+                SeriesSection(title: "") {
+                    SkinTileGrid(items: skins.sorted { $0.seq < $1.seq }, zoomNamespace: zoomNS) { skin in
+                        guard !dismissLock else { return }
+                        selectedSkin = skin
+                    }
                 }
-                .padding(.horizontal, 16)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
