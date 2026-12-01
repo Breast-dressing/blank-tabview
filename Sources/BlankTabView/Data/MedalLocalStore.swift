@@ -2,9 +2,82 @@ import Foundation
 
 // MARK: - 已获得奖章的落盘结构
 
-extension MedalTab: Codable {}
-extension MedalItem: Codable {}
-extension MedalModule: Codable {}
+/// `Codable` 的手写实现放在这里（结构体本身在 `Models.swift`，跨文件无法自动合成）。
+extension MedalTab: Codable {
+    enum CodingKeys: String, CodingKey {
+        case name, type, id, firstShow, groupName
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        type = try c.decodeIfPresent(Int.self, forKey: .type) ?? 0
+        id = try c.decodeIfPresent(Int.self, forKey: .id) ?? 0
+        firstShow = try c.decodeIfPresent(Bool.self, forKey: .firstShow) ?? false
+        groupName = try c.decodeIfPresent(String.self, forKey: .groupName) ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(type, forKey: .type)
+        try c.encode(id, forKey: .id)
+        try c.encode(firstShow, forKey: .firstShow)
+        try c.encode(groupName, forKey: .groupName)
+    }
+}
+
+extension MedalItem: Codable {
+    enum CodingKeys: String, CodingKey {
+        case medalId, name, picUrl, scheme, level, state, numberText, createTime, cornerTitle
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        medalId = try c.decodeIfPresent(String.self, forKey: .medalId) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        picUrl = try c.decodeIfPresent(String.self, forKey: .picUrl) ?? ""
+        scheme = try c.decodeIfPresent(String.self, forKey: .scheme) ?? ""
+        level = try c.decodeIfPresent(Int.self, forKey: .level) ?? 0
+        state = try c.decodeIfPresent(Int.self, forKey: .state) ?? 0
+        numberText = try c.decodeIfPresent(String.self, forKey: .numberText) ?? ""
+        createTime = try c.decodeIfPresent(String.self, forKey: .createTime) ?? ""
+        cornerTitle = try c.decodeIfPresent(String.self, forKey: .cornerTitle) ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(medalId, forKey: .medalId)
+        try c.encode(name, forKey: .name)
+        try c.encode(picUrl, forKey: .picUrl)
+        try c.encode(scheme, forKey: .scheme)
+        try c.encode(level, forKey: .level)
+        try c.encode(state, forKey: .state)
+        try c.encode(numberText, forKey: .numberText)
+        try c.encode(createTime, forKey: .createTime)
+        try c.encode(cornerTitle, forKey: .cornerTitle)
+    }
+}
+
+extension MedalModule: Codable {
+    enum CodingKeys: String, CodingKey {
+        case moduleId, moduleName, items
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        moduleId = try c.decodeIfPresent(String.self, forKey: .moduleId) ?? ""
+        moduleName = try c.decodeIfPresent(String.self, forKey: .moduleName) ?? ""
+        items = try c.decodeIfPresent([MedalItem].self, forKey: .items) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(moduleId, forKey: .moduleId)
+        try c.encode(moduleName, forKey: .moduleName)
+        try c.encode(items, forKey: .items)
+    }
+}
 
 extension ModuleTabResult: Codable {
     private enum CodingKeys: String, CodingKey {
