@@ -158,14 +158,18 @@ struct SkinsView: View {
     @State private var pendingSeries: ProfileDestination?
     /// 刚关掉弹窗的 0.4 秒内不接收新的点击，避免关闭动画中再开另一个弹窗。
     @State private var dismissLock = false
-    /// 长按系列卡片的「编辑名字 / 隐藏系列」，只作用于本页显示。
+    /// 长按系列卡片的「编辑名字 / 隐藏系列」。
     @State private var renamedSeries: [String: String] = [:]
-    @State private var hiddenSeries: Set<String> = []
+    /// 隐藏的系列按勋章共享，对所有成员一致生效。
+    @State private var hiddenSeries: Set<String>
     @State private var editingSeriesName: String?
     @State private var editDraft = ""
     @Namespace private var zoomNS
 
     init(memberId: String, medalId: String, medalName: String, scheme: String, seedMember: Member? = nil) {
+        _hiddenSeries = State(
+            initialValue: Set(MedalLocalStore.hiddenSeries(medalId))
+        )
         _model = StateObject(
             wrappedValue: SkinsModel(
                 memberId: memberId,
@@ -217,6 +221,7 @@ struct SkinsView: View {
                         }
                         Button(role: .destructive) {
                             hiddenSeries.insert(group.name)
+                            MedalLocalStore.saveHiddenSeries(medalId, Array(hiddenSeries))
                         } label: {
                             Text("隐藏系列")
                         }
