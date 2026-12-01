@@ -25,35 +25,9 @@ final class MedalRepository: @unchecked Sendable {
 
     // MARK: - 已获得奖章快照
 
-    /// 上次落盘的「已获得奖章」（图片是本机原图路径）。
+    /// 上次落盘的「已获得奖章」（图片按接口地址读本机落盘的原图）。
     func cachedHall(_ memberId: String) -> MedalHallSnapshot? {
         MedalLocalStore.hallSnapshot(memberId)
-    }
-
-    /// 皮肤 / 奖章的图片一律先落成本地原图，再把本地路径写进缓存与快照。
-    private static func localizeResult(_ result: ModuleTabResult, refresh: Bool = true) async -> ModuleTabResult {
-        guard result.success, !result.modules.isEmpty else { return result }
-        var copy = result
-        for mIndex in copy.modules.indices {
-            let remotes = copy.modules[mIndex].items.map(\.picUrl).filter {
-                !$0.isEmpty && !RemoteImageLoader.isLocalPath($0)
-            }
-            guard !remotes.isEmpty else { continue }
-            let localized = await ImageFileStore.localize(remotes, refresh: refresh)
-            for iIndex in copy.modules[mIndex].items.indices {
-                if let path = localized[copy.modules[mIndex].items[iIndex].picUrl] {
-                    copy.modules[mIndex].items[iIndex].picUrl = path
-                }
-            }
-        }
-        return copy
-    }
-
-    private static func localizePage(_ page: MedalHallPage, refresh: Bool = true) async {
-        for index in page.results.indices {
-            let localized = await localizeResult(page.results[index], refresh: refresh)
-            page.results[index] = localized
-        }
     }
 
     private func persistSnapshot(_ page: MedalHallPage) {
@@ -84,7 +58,7 @@ final class MedalRepository: @unchecked Sendable {
         do {
             let page = try await task.value
             pageInflight[url] = nil
-            await Self.localizePage(page)
+            // 奖章图片不再整页预下载：进系列前只加载展示的三张，其余等真正出现在屏幕上再取。
             persistSnapshot(page)
             pageCache[url] = (Date().addingTimeInterval(300), page)
             return page
@@ -106,7 +80,7 @@ final class MedalRepository: @unchecked Sendable {
                 let tab = page.results[index].tab
                 group.addTask {
                     let fresh = await apiRef.fetchHallTab(encUin: uin, tab: tab)
-                    return (index, await Self.localizeResult(fresh))
+                    return (index, fresh)
                 }
             }
             for await (index, fresh) in group {
@@ -123,8 +97,7 @@ final class MedalRepository: @unchecked Sendable {
         guard page.results.indices.contains(index) else {
             return ModuleTabResult(tab: MedalTab(name: "", type: 0, id: 0))
         }
-        var fresh = await api.fetchHallTab(encUin: page.encUin, tab: page.results[index].tab)
-        fresh = await Self.localizeResult(fresh)
+        let fresh = await api.fetchHallTab(encUin: page.encUin, tab: page.results[index].tab)
         page.results[index] = fresh
         persistSnapshot(page)
         return fresh
