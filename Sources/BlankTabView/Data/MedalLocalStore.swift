@@ -105,7 +105,7 @@ extension ModuleTabResult: Codable {
     }
 }
 
-/// 按成员落盘的「已获得奖章」快照：图片字段里存的是本地原图路径，不是图片直链。
+/// 按成员落盘的「已获得奖章」快照：图片字段保留接口地址，展示时按地址读本机落盘的原图。
 struct MedalHallSnapshot: Codable {
     var encUin: String = ""
     var desc: String = ""
@@ -114,12 +114,13 @@ struct MedalHallSnapshot: Codable {
     var currentTabId: Int = 0
 }
 
-// MARK: - 系列隐藏 / 奖章快照落盘
+// MARK: - 系列隐藏 / 系列改名 / 奖章快照落盘
 
-/// 跟着勋章与成员走的两类本地数据：隐藏系列按勋章共享，奖章快照按成员存。
+/// 跟着勋章与成员走的本地数据：隐藏系列、系列改名按勋章共享，奖章快照按成员存。
 /// 键名沿用 `AppStore` 的命名风格，直接写 `UserDefaults`。
 enum MedalLocalStore {
     private static let hiddenPrefix = "hidden_series_v1_"
+    private static let namesPrefix = "series_names_v1_"
     private static let snapshotPrefix = "hall_snapshot_v1_"
 
     private static var defaults: UserDefaults { .standard }
@@ -135,6 +136,21 @@ enum MedalLocalStore {
     static func saveHiddenSeries(_ medalId: String, _ series: [String]) {
         guard !medalId.isEmpty else { return }
         defaults.set(series.sorted(), forKey: hiddenPrefix + medalId)
+    }
+
+    // MARK: 系列改名
+
+    /// 系列改名与「隐藏」同一套作用域：按勋章存，对所有展示该勋章的成员一致生效。
+    static func seriesNames(_ medalId: String) -> [String: String] {
+        guard !medalId.isEmpty else { return [:] }
+        guard let data = defaults.data(forKey: namesPrefix + medalId),
+              let names = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return names
+    }
+
+    static func saveSeriesNames(_ medalId: String, _ names: [String: String]) {
+        guard !medalId.isEmpty, let data = try? JSONEncoder().encode(names) else { return }
+        defaults.set(data, forKey: namesPrefix + medalId)
     }
 
     // MARK: 奖章快照
