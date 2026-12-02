@@ -24,11 +24,10 @@ extension MedalRepository {
     }
 
     /// 序号扫描（乐迷皮肤唯一的数据来源）：
-    /// - 第一次从序号 1 开始解析，连续 50 个序号都没有皮肤就停；
-    /// - 之后进入，从「最后一个有皮肤的序号往前数 40 个」（含最后一个有皮肤的序号）开始扫；
-    /// - 有皮肤的序号按勋章存（只存展示成员持有的勋章），扫描时跳过已知没有皮肤的序号；
-    /// - 本地没有这枚勋章的皮肤数据（例如看的是别的成员），先按勋章存的序号表把这些皮肤全取回来；
-    /// - 每解析完一批就回调，调用方边收边显示、边存，不阻塞首屏。
+    /// - 没存过序号：从 1 开始逐个解析，连续 50 个序号都没有皮肤就停；
+    /// - 存过序号：先把表里已存的皮肤全部刷新一遍，再从最后一个序号往后继续扫（同样连续 50 个空就停）；
+    /// - 有皮肤的序号按勋章存，只由展示成员写入；
+    /// - 每解析完一批就回调一次，调用方边收边显示、边存，不阻塞首屏。
     func scanSkins(
         medalId: String,
         uin: String,
@@ -45,11 +44,9 @@ extension MedalRepository {
         var dataSeqs = Set(store.skinDataSeqs(medalId))
         dataSeqs.formUnion(map.keys)
 
-        // 本地没有皮肤数据、但勋章上存了「有皮肤的序号」：先把这些序号全部取回来，
-        // 不能只扫尾部 40 个，否则前面几段皮肤会缺。
-        var filledFromTable = false
-        if map.isEmpty, !dataSeqs.isEmpty {
-            filledFromTable = true
+        // 已经存过的皮肤（按勋章存的序号表）：再次浏览时先把这些皮肤全部重新取一遍，
+        // 编号 / 日期 / 人数 / 解锁状态都用最新数据覆盖；本地数据已经在页面上先显示了。
+        if !dataSeqs.isEmpty {
             let all = dataSeqs.sorted()
             var index = 0
             while index < all.count, isActive() {
@@ -65,17 +62,9 @@ extension MedalRepository {
             }
         }
 
-        // 序号 ≤ 上限却不在表里 = 已知没有皮肤，直接跳过。
-        let ceiling = dataSeqs.max() ?? 0
-
-        // 按表补齐过的（刚取的就是最新数据）从最后一个序号往后继续找新的；
-        // 本人有缓存的按规则把最后 40 个序号重扫一遍做校验。
-        var current: Int
-        if let last = dataSeqs.max() {
-            current = filledFromTable ? last + 1 : Swift.max(1, last - 40)
-        } else {
-            current = 1
-        }
+        // 存过的皮肤刷新完，从最后一个序号往后继续找新增的；表是空的就从 1 开始。
+        var current: Int = (dataSeqs.max() ?? 0) + 1
+        if dataSeqs.isEmpty { current = 1 }
 
         var emptyStreak = 0
         while isActive(), current <= maxSeq, emptyStreak < 50 {
@@ -83,7 +72,6 @@ extension MedalRepository {
             while seqs.count < batchSize, current <= maxSeq, emptyStreak < 50 {
                 let seq = current
                 current += 1
-                if seq <= ceiling, !dataSeqs.contains(seq) { continue }
                 seqs.append(seq)
             }
             guard !seqs.isEmpty else { break }
