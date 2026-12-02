@@ -188,8 +188,8 @@ final class MedalsHallModel: ObservableObject {
 
 // MARK: - View
 
-/// 「已获得奖章」页：与乐迷皮肤页同一套页面代码（DetailPageScaffold + SeriesSection + 三列格），
-/// 只是不用卡片包裹；分类 Tab 切到哪一页就只加载那一页的系列缩略图。
+/// 「已获得奖章」页：与乐迷皮肤页同一套页面代码（DetailPageScaffold + SeriesSection + 共用三列格）。
+/// 乐迷 tab 按「系列详情页」的平铺样式（无标题 / 全部 / 箭头），其他 tab 保留系列卡样式。
 struct MedalsHallView: View {
     @StateObject private var model: MedalsHallModel
     @State private var pendingPush: ProfileDestination?
@@ -201,6 +201,11 @@ struct MedalsHallView: View {
 
     private var showsPlaceholders: Bool {
         model.loading || model.tabLoading
+    }
+
+    /// 乐迷 tab：勋章用「系列详情页」的平铺样式，不显示系列标题 / 全部 / 箭头。
+    private var isSkinTab: Bool {
+        (model.current?.tab.name ?? "").contains("乐迷")
     }
 
     var body: some View {
@@ -225,11 +230,21 @@ struct MedalsHallView: View {
             if showsPlaceholders {
                 // 加载中也用同一套块 UI，只是喂占位项。
                 ForEach(0..<2, id: \.self) { index in
-                    placeholderCard(ns: index)
+                    if isSkinTab {
+                        SeriesSection(title: "") {
+                            DetailTileGrid(tiles: Self.placeholderTiles(ns: index), zoomNamespace: nil) { _ in }
+                        }
+                    } else {
+                        placeholderCard(ns: index)
+                    }
                 }
             } else {
                 ForEach(Array(model.modules.enumerated()), id: \.offset) { _, module in
-                    moduleCard(module, tabName: model.current?.tab.name ?? "")
+                    if isSkinTab {
+                        skinModuleSection(module)
+                    } else {
+                        moduleCard(module, tabName: model.current?.tab.name ?? "")
+                    }
                 }
             }
 
@@ -266,22 +281,33 @@ struct MedalsHallView: View {
         }
     }
 
-    /// 加载中的占位：与真实块完全同一套组件，只是数据为空。
+    /// 加载中的占位（非乐迷 tab）：与真实卡完全同一套组件，只是数据为空。
     private func placeholderCard(ns: Int) -> some View {
-        SeriesSection(title: "") {
-            ZoomedMedalTileGrid(items: Self.placeholderItems(ns: ns), zoomNamespace: nil) { _ in }
+        SeriesSection(title: "", card: true) {
+            DetailTileGrid(tiles: Self.placeholderTiles(ns: ns), zoomNamespace: nil) { _ in }
         }
     }
 
-    static func placeholderItems(ns: Int) -> [MedalItem] {
+    static func placeholderTiles(ns: Int) -> [DetailTile] {
         (0..<3).map { index in
-            var item = MedalItem()
-            item.medalId = "placeholder-\(ns)-\(index)"
-            return item
+            DetailTile(id: "placeholder-\(ns)-\(index)", name: "", subtitle: "", pic: "")
         }
     }
 
-    /// 系列块：与系列详情页同一套（标题 + 「全部」+ 三列奖章，不用卡片包裹，也不能改名 / 隐藏）。
+    /// 乐迷 tab 的一组勋章：与系列详情页完全一致，只有三列格，没有标题、「全部」和箭头。
+    private func skinModuleSection(_ module: MedalModule) -> some View {
+        DetailTileGrid(
+            tiles: Array(module.items.prefix(3)).map(DetailTile.init(medal:)),
+            zoomNamespace: zoomNS
+        ) { tile in
+            guard let item = module.items.first(where: { $0.medalId == tile.id }),
+                  let route = model.openTile(item, tabName: model.current?.tab.name ?? "乐迷") else { return }
+            pendingPush = route
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// 非乐迷 tab 的系列卡：标题 + 「全部」+ 三列奖章（不能改名 / 隐藏）。
     private func moduleCard(_ module: MedalModule, tabName: String) -> some View {
         SeriesSection(
             title: module.moduleName.isEmpty ? "模块 \(module.moduleId)" : module.moduleName,
@@ -293,12 +319,16 @@ struct MedalsHallView: View {
                     moduleName: module.moduleName,
                     tabName: tabName
                 )
-            }
+            },
+            card: true
         ) {
-            ZoomedMedalTileGrid(items: Array(module.items.prefix(3)), zoomNamespace: zoomNS) { item in
-                if let route = model.openTile(item, tabName: tabName) {
-                    pendingPush = route
-                }
+            DetailTileGrid(
+                tiles: Array(module.items.prefix(3)).map(DetailTile.init(medal:)),
+                zoomNamespace: zoomNS
+            ) { tile in
+                guard let item = module.items.first(where: { $0.medalId == tile.id }),
+                      let route = model.openTile(item, tabName: tabName) else { return }
+                pendingPush = route
             }
         }
     }
