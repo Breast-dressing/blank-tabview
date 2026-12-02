@@ -178,186 +178,22 @@ final class MedalRepository: @unchecked Sendable {
         try await api.fetchSkinTotal(medalId: medalId, encUin: encUin)
     }
 
-    func fan(url: String, medalId: String, encUin: String) async throws -> FanMedal? {
-        let detail = try await self.detail(url, medalId: medalId, encUin: encUin)
-        return detail.fan
+    /// 皮肤列表的一页：`GetSkinShowList` 本身带编号/日期/人数/图片地址，不需要再逐个解析详情页。
+    func skinPage(medalId: String, uin: String, cursor: String) async throws -> SkinShowList {
+        try await api.fetchSkinShowList(medalId: medalId, encUin: uin, cursor: cursor, pageSize: 50)
     }
 
     func cachedSkins(_ medalId: String, memberId: String) -> [SkinItem] {
         store.skinCache(medalId, memberId: memberId)
     }
 
-    /// 渐进扫描：从 1 开始逐个序号解析，连续 50 个序号没有皮肤就停止，最多扫到 2000。
-    ///
-    /// - 展示成员（拥有该勋章）：空序号按勋章名字记录，供同名字的勋章复用；再次进入时从最后一个
-    ///   有皮肤的序号往前数（含自身）第 40 个序号起重扫一遍做校验，再继续往后扫。
-    /// - 其他成员：跳过同名字勋章已记录的空序号，不写记录，下次仍从 1 开始。
-    ///
-    /// 扫描本身不下载图片：列表先把接口拿到的数据直接铺上去（格子自己按需取图），
-    /// 展示成员的图片在扫描结束后由 `downloadAllSkinImages` 在后台补齐，不占首屏时间。
-    func scanSkins(
-        medalId: String,
-        medalName: String,
-        uin: String,
-        isOwner: Bool,
-        batchSize: Int = 20,
-        isActive: @escaping () -> Bool,
-        onUpdate: @escaping ([SkinItem]) -> Void
-    ) async {
-        var map: [Int: SkinItem] = [:]
-        for skin in store.skinCache(medalId, memberId: uin) {
-            map[skin.seq] = skin
-        }
-        if !map.isEmpty {
-            // 先把本地已存的放出来，再走网络刷新。
-            onUpdate(sortedSkins(map))
-        }
-
-        // 展示成员写记录、其他成员只读记录。
-        var emptySeqs = isOwner ? Set(store.skinEmptySeqs(medalName)) : []
-        let skipSeqs: Set<Int> = isOwner ? [] : Set(store.skinEmptySeqs(medalName))
-
-        var currentSeq = 1
-        // 校验窗口的左边界：本人已有缓存时，这段序号会重新解析一遍做校验。
-        var verifyFrom = Int.max
-        if isOwner, let last = map.keys.max() {
-            currentSeq = Swift.max(1, last - 39)
-            verifyFrom = currentSeq
-        }
-
-        // 终止只看「连续 50 个序号没有皮肤」，不能用皮肤总数提前收工（总数可能不准）。
-        var emptyStreak = 0
-        var confirms = 0
-
-        while isActive() {
-            if currentSeq > 2000 { break }
-            if emptyStreak >= 50 {
-                // 连续 50 个空：再复核一遍这 50 个序号（失败与真没皮肤在底层都返回空）。
-                confirms += 1
-                let tail = Array(Swift.max(1, currentSeq - 50)..<currentSeq)
-                let probe = await api.fetchSkinSeqs(uin: uin, seqs: tail, medalId: medalId)
-                var recovered: [Int: SkinItem] = [:]
-                for skin in probe where !skin.pic.isEmpty {
-                    recovered[skin.seq] = skin
-                }
-                if recovered.isEmpty || confirms > 3 { break }
-                for (seq, skin) in recovered {
-                    map[seq] = skin
-                    emptySeqs.remove(seq)
-                }
-                emptyStreak = 0
-                let skins = sortedSkins(map)
-                onUpdate(skins)
-                persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
-                if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
-                continue
-            }
-
-            // 组装本批待解析序号：跳过已知空序号；已落盘的在窗口外不重复请求，窗口内重扫。
-            var seqs: [Int] = []
-            while seqs.count < batchSize && currentSeq <= 2000 {
-                let seq = currentSeq
-                currentSeq += 1
-                if skipSeqs.contains(seq) { continue }
-                if map[seq] != nil && seq < verifyFrom { continue }
-                seqs.append(seq)
-            }
-            guard !seqs.isEmpty else { break }
-
-            let fetched = await api.fetchSkinSeqs(uin: uin, seqs: seqs, medalId: medalId)
-            for skin in fetched where !skin.pic.isEmpty {
-                map[skin.seq] = skin
-            }
-            for seq in seqs {
-                if map[seq] != nil {
-                    emptyStreak = 0
-                } else {
-                    emptyStreak += 1
-                    if isOwner { emptySeqs.insert(seq) }
-                }
-            }
-
-            let skins = sortedSkins(map)
-            if !skins.isEmpty { onUpdate(skins) }
-            persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
-            if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
-        }
-
-        let skins = sortedSkins(map)
-        persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
-        if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
-        if !skins.isEmpty { onUpdate(skins) }
-
-        // 展示成员：所有图片都要落盘，但先补「每个系列最外层展示的 3 张」，
-        // 其余在后台按序补齐；整个过程不阻塞列表、不影响进系列的加载。
-        if isOwner && isActive() {
-            Task { await downloadAllSkinImages(skins, medalId: medalId, uin: uin, isActive: isActive) }
-        }
+    func fan(url: String, medalId: String, encUin: String) async throws -> FanMedal? {
+        let detail = try await self.detail(url, medalId: medalId, encUin: encUin)
+        return detail.fan
     }
 
-    /// 展示成员的全部皮肤图落盘：先每个系列最外层 3 张，再补其余；每批下完就写回缓存。
-    private func downloadAllSkinImages(
-        _ skins: [SkinItem],
-        medalId: String,
-        uin: String,
-        isActive: @escaping () -> Bool
-    ) async {
-        var buckets: [String: [SkinItem]] = [:]
-        for skin in skins where !skin.pic.isEmpty && !RemoteImageLoader.isLocalPath(skin.pic) {
-            buckets[seriesKey(of: skin), default: []].append(skin)
-        }
-        guard !buckets.isEmpty else { return }
-
-        var heads: [SkinItem] = []
-        var rest: [SkinItem] = []
-        for list in buckets.values {
-            let sorted = list.sorted { $0.seq < $1.seq }
-            heads.append(contentsOf: sorted.prefix(3))
-            rest.append(contentsOf: sorted.dropFirst(3))
-        }
-        let ordered = heads.sorted { $0.seq < $1.seq } + rest.sorted { $0.seq < $1.seq }
-
-        var start = 0
-        while start < ordered.count && isActive() {
-            let chunk = Array(ordered[start..<min(start + 6, ordered.count)])
-            start += 6
-            let localized = await ImageFileStore.localize(chunk.map(\.pic))
-            guard !localized.isEmpty else { continue }
-            var cached = store.skinCache(medalId, memberId: uin)
-            for skin in chunk {
-                guard let path = localized[skin.pic] else { continue }
-                var copy = skin
-                copy.pic = path
-                if let index = cached.firstIndex(where: { $0.seq == skin.seq }) {
-                    cached[index] = copy
-                } else {
-                    cached.append(copy)
-                }
-            }
-            store.saveSkinCache(medalId, memberId: uin, skins: cached.sorted { $0.seq < $1.seq })
-        }
-    }
-
-    /// 皮肤数据只存展示成员（本人）：其他成员每次现拉，不落盘。
-    /// 缓存里只放已经落成本地原图的皮肤：图片直链会过期，不写进磁盘。
-    private func persistSkins(_ skins: [SkinItem], medalId: String, uin: String, isOwner: Bool) {
-        guard isOwner else { return }
-        store.saveSkinCache(
-            medalId,
-            memberId: uin,
-            skins: skins.filter { RemoteImageLoader.isLocalPath($0.pic) }
-        )
-    }
-
-    /// 系列分组键，与列表页的分组口径保持一致。
-    private func seriesKey(of skin: SkinItem) -> String {
-        let raw = skin.categId.trimmingCharacters(in: .whitespaces)
-        return (raw.isEmpty || raw == "0" || raw.lowercased() == "other") ? "other" : raw
-    }
-
-    private func sortedSkins(_ map: [Int: SkinItem]) -> [SkinItem] {
-        map.values
-            .filter { !$0.pic.isEmpty }
-            .sorted { $0.seq < $1.seq }
+    /// 只给展示成员用：把拉到的元数据整体写回本地（图片本身是独立的本地原图文件）。
+    func saveSkins(_ skins: [SkinItem], medalId: String, memberId: String) {
+        store.saveSkinCache(medalId, memberId: memberId, skins: skins.sorted { $0.seq < $1.seq })
     }
 }
