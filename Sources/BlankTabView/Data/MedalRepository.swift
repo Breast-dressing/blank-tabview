@@ -192,6 +192,9 @@ final class MedalRepository: @unchecked Sendable {
     /// - 展示成员（拥有该勋章）：空序号按勋章名字记录，供同名字的勋章复用；再次进入时从最后一个
     ///   有皮肤的序号往前数（含自身）第 40 个序号起重扫一遍做校验，再继续往后扫。
     /// - 其他成员：跳过同名字勋章已记录的空序号，不写记录，下次仍从 1 开始。
+    ///
+    /// 扫描本身不下载图片：列表先把接口拿到的数据直接铺上去（格子自己按需取图），
+    /// 展示成员的图片在扫描结束后由 `downloadAllSkinImages` 在后台补齐，不占首屏时间。
     func scanSkins(
         medalId: String,
         medalName: String,
@@ -205,15 +208,9 @@ final class MedalRepository: @unchecked Sendable {
         for skin in store.skinCache(medalId, memberId: uin) {
             map[skin.seq] = skin
         }
-        // 只给展示成员同步列表缩略图；其他成员不落盘、不刷新。
-        var thumbDone: Set<Int> = []
         if !map.isEmpty {
-            let shown = sortedSkins(map)
-            // 先把本地存下的原图放出来，再在后台把这些图的本地副本重新拉一遍。
-            onUpdate(shown)
-            if isOwner {
-                Task { await refreshStoredSkinImages(shown, medalId: medalId, uin: uin, isActive: isActive) }
-            }
+            // 先把本地已存的放出来，再走网络刷新。
+            onUpdate(sortedSkins(map))
         }
 
         // 展示成员写记录、其他成员只读记录。
@@ -249,9 +246,7 @@ final class MedalRepository: @unchecked Sendable {
                     emptySeqs.remove(seq)
                 }
                 emptyStreak = 0
-                var skins = sortedSkins(map)
-                skins = await localizeListThumbnails(skins, done: &thumbDone)
-                for skin in skins { map[skin.seq] = skin }
+                let skins = sortedSkins(map)
                 onUpdate(skins)
                 persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
                 if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
@@ -282,11 +277,7 @@ final class MedalRepository: @unchecked Sendable {
                 }
             }
 
-            // 列表页只展示每个系列最前面 3 张：只有这几张的原图先落盘，
-            // 其余等进系列、格子真正出现在屏幕上时再按需下载，不预加载。
-            var skins = sortedSkins(map)
-            skins = await localizeListThumbnails(skins, done: &thumbDone)
-            for skin in skins { map[skin.seq] = skin }
+            let skins = sortedSkins(map)
             if !skins.isEmpty { onUpdate(skins) }
             persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
             if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
@@ -296,38 +287,54 @@ final class MedalRepository: @unchecked Sendable {
         persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
         if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
         if !skins.isEmpty { onUpdate(skins) }
+
+        // 展示成员：所有图片都要落盘，但先补「每个系列最外层展示的 3 张」，
+        // 其余在后台按序补齐；整个过程不阻塞列表、不影响进系列的加载。
+        if isOwner && isActive() {
+            Task { await downloadAllSkinImages(skins, medalId: medalId, uin: uin, isActive: isActive) }
+        }
     }
 
-    /// 已显示的皮肤先用本地原图顶着，随后按序号把图片重拉一遍，覆盖本地文件并更新缓存。
-    private func refreshStoredSkinImages(
+    /// 展示成员的全部皮肤图落盘：先每个系列最外层 3 张，再补其余；每批下完就写回缓存。
+    private func downloadAllSkinImages(
         _ skins: [SkinItem],
         medalId: String,
         uin: String,
         isActive: @escaping () -> Bool
     ) async {
-        let seqs = skins.map(\.seq).sorted()
+        var buckets: [String: [SkinItem]] = [:]
+        for skin in skins where !skin.pic.isEmpty && !RemoteImageLoader.isLocalPath(skin.pic) {
+            buckets[seriesKey(of: skin), default: []].append(skin)
+        }
+        guard !buckets.isEmpty else { return }
+
+        var heads: [SkinItem] = []
+        var rest: [SkinItem] = []
+        for list in buckets.values {
+            let sorted = list.sorted { $0.seq < $1.seq }
+            heads.append(contentsOf: sorted.prefix(3))
+            rest.append(contentsOf: sorted.dropFirst(3))
+        }
+        let ordered = heads.sorted { $0.seq < $1.seq } + rest.sorted { $0.seq < $1.seq }
+
         var start = 0
-        while start < seqs.count && isActive() {
-            let chunk = Array(seqs[start..<min(start + 20, seqs.count)])
-            start += 20
-            let fresh = await api.fetchSkinSeqs(uin: uin, seqs: chunk, medalId: medalId)
-            let remotes = fresh.map(\.pic).filter {
-                !$0.isEmpty && !RemoteImageLoader.isLocalPath($0)
-            }
-            guard !remotes.isEmpty else { continue }
-            let localized = await ImageFileStore.localize(remotes, refresh: true)
+        while start < ordered.count && isActive() {
+            let chunk = Array(ordered[start..<min(start + 6, ordered.count)])
+            start += 6
+            let localized = await ImageFileStore.localize(chunk.map(\.pic))
             guard !localized.isEmpty else { continue }
             var cached = store.skinCache(medalId, memberId: uin)
-            var changed = false
-            for skin in fresh {
-                guard let path = localized[skin.pic],
-                      let index = cached.firstIndex(where: { $0.seq == skin.seq }) else { continue }
-                if cached[index].pic != path {
-                    cached[index].pic = path
-                    changed = true
+            for skin in chunk {
+                guard let path = localized[skin.pic] else { continue }
+                var copy = skin
+                copy.pic = path
+                if let index = cached.firstIndex(where: { $0.seq == skin.seq }) {
+                    cached[index] = copy
+                } else {
+                    cached.append(copy)
                 }
             }
-            if changed { store.saveSkinCache(medalId, memberId: uin, skins: cached) }
+            store.saveSkinCache(medalId, memberId: uin, skins: cached.sorted { $0.seq < $1.seq })
         }
     }
 
@@ -340,35 +347,6 @@ final class MedalRepository: @unchecked Sendable {
             memberId: uin,
             skins: skins.filter { RemoteImageLoader.isLocalPath($0.pic) }
         )
-    }
-
-    /// 列表页每个系列只展示最前面 3 张：只把这 3 张的原图落盘。
-    /// `done` 跨批次记录已经下过的序号，避免重复下载；其余皮肤等进系列后按需下载。
-    private func localizeListThumbnails(
-        _ skins: [SkinItem],
-        done: inout Set<Int>,
-        limit: Int = 3
-    ) async -> [SkinItem] {
-        var buckets: [String: [SkinItem]] = [:]
-        for skin in skins where !skin.pic.isEmpty {
-            buckets[seriesKey(of: skin), default: []].append(skin)
-        }
-        var targets: [SkinItem] = []
-        for list in buckets.values {
-            for skin in list.sorted(by: { $0.seq < $1.seq }).prefix(limit) {
-                guard !RemoteImageLoader.isLocalPath(skin.pic), !done.contains(skin.seq) else { continue }
-                done.insert(skin.seq)
-                targets.append(skin)
-            }
-        }
-        guard !targets.isEmpty else { return skins }
-        let localized = await ImageFileStore.localize(targets.map(\.pic))
-        guard !localized.isEmpty else { return skins }
-        return skins.map { skin in
-            var copy = skin
-            if let path = localized[skin.pic] { copy.pic = path }
-            return copy
-        }
     }
 
     /// 系列分组键，与列表页的分组口径保持一致。
