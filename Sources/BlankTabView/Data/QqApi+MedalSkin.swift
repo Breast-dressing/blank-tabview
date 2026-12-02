@@ -135,8 +135,8 @@ extension QqApi {
             pic: Self.str(skin["Pic"]),
             categId: Self.str(skin["CategID"]),
             seqNo: Self.str(skin["SeqNo"]),
-            userCount: Self.int(skin["UnlockedUserCnt"]),
             unlockedDate: unlockedTs > 0 ? Self.skinDate(unlockedTs) : "",
+            userCount: Self.int(skin["UnlockedUserCnt"]),
             isUnlocked: unlockedTs > 0,
             stateText: unlockedTs > 0 ? "已解锁" : "未解锁"
         )
