@@ -176,7 +176,12 @@ struct MedalModuleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
         .sheet(item: $model.sheetTarget) { target in
-            MedalDetailSheet(memberId: model.memberId, target: target, zoomNamespace: zoomNS)
+            MedalDetailSheet(
+                memberId: model.memberId,
+                target: target,
+                seriesName: model.moduleName,
+                zoomNamespace: zoomNS
+            )
         }
         .navigationDestination(isPresented: Binding(
             get: { pendingPush != nil },
