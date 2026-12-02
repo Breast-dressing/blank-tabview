@@ -178,22 +178,80 @@ final class MedalRepository: @unchecked Sendable {
         try await api.fetchSkinTotal(medalId: medalId, encUin: encUin)
     }
 
-    /// 皮肤列表的一页：`GetSkinShowList` 本身带编号/日期/人数/图片地址，不需要再逐个解析详情页。
-    func skinPage(medalId: String, uin: String, cursor: String) async throws -> SkinShowList {
-        try await api.fetchSkinShowList(medalId: medalId, encUin: uin, cursor: cursor, pageSize: 50)
-    }
-
     func cachedSkins(_ medalId: String, memberId: String) -> [SkinItem] {
         store.skinCache(medalId, memberId: memberId)
     }
 
-    func fan(url: String, medalId: String, encUin: String) async throws -> FanMedal? {
-        let detail = try await self.detail(url, medalId: medalId, encUin: encUin)
-        return detail.fan
+    /// 这枚乐迷勋章「有皮肤数据」的序号（按勋章存，与成员无关）。
+    func skinDataSeqs(_ medalId: String) -> [Int] {
+        store.skinDataSeqs(medalId)
     }
 
-    /// 只给展示成员用：把拉到的元数据整体写回本地（图片本身是独立的本地原图文件）。
-    func saveSkins(_ skins: [SkinItem], medalId: String, memberId: String) {
+    /// 只给展示成员用：皮肤元数据 + 有皮肤的序号一起写本地（图片本身是本地原图文件）。
+    func persistSkins(_ skins: [SkinItem], medalId: String, memberId: String) {
+        guard !skins.isEmpty else { return }
         store.saveSkinCache(medalId, memberId: memberId, skins: skins.sorted { $0.seq < $1.seq })
+        store.saveSkinDataSeqs(medalId, seqs: skins.map(\.seq))
+    }
+
+    /// 序号扫描（乐迷皮肤唯一的数据来源）：
+    /// - 第一次从序号 1 开始解析，连续 50 个序号都没有皮肤就停；
+    /// - 之后进入，从「最后一个有皮肤的序号往前数 40 个」（含最后一个有皮肤的序号）开始扫；
+    /// - 有皮肤的序号按勋章存（只存展示成员持有的勋章），扫描时跳过已知没有皮肤的序号；
+    /// - 每解析完一批就回调，调用方边收边显示、边存，不阻塞首屏。
+    func scanSkins(
+        medalId: String,
+        uin: String,
+        maxSeq: Int = 2000,
+        batchSize: Int = 20,
+        isActive: @escaping () -> Bool,
+        onBatch: @escaping ([SkinItem], [Int]) -> Void
+    ) async {
+        var map: [Int: SkinItem] = [:]
+        for skin in store.skinCache(medalId, memberId: uin) where !skin.pic.isEmpty {
+            map[skin.seq] = skin
+        }
+
+        var dataSeqs = Set(store.skinDataSeqs(medalId))
+        dataSeqs.formUnion(map.keys)
+        // 序号 ≤ 上限却不在表里 = 已知没有皮肤，直接跳过。
+        let ceiling = dataSeqs.max() ?? 0
+
+        var current: Int
+        if let last = dataSeqs.max() {
+            current = Swift.max(1, last - 40)
+        } else {
+            current = 1
+        }
+
+        var emptyStreak = 0
+        while isActive(), current <= maxSeq, emptyStreak < 50 {
+            var seqs: [Int] = []
+            while seqs.count < batchSize, current <= maxSeq, emptyStreak < 50 {
+                let seq = current
+                current += 1
+                if seq <= ceiling, !dataSeqs.contains(seq) { continue }
+                seqs.append(seq)
+            }
+            guard !seqs.isEmpty else { break }
+
+            let fetched = await api.fetchSkinSeqs(uin: uin, seqs: seqs, medalId: medalId)
+            for skin in fetched where !skin.pic.isEmpty {
+                map[skin.seq] = skin
+                dataSeqs.insert(skin.seq)
+            }
+            for seq in seqs {
+                if map[seq] != nil {
+                    emptyStreak = 0
+                } else {
+                    emptyStreak += 1
+                }
+            }
+
+            let skins = map.values
+                .filter { !$0.pic.isEmpty }
+                .sorted { $0.seq < $1.seq }
+            if !skins.isEmpty { onBatch(skins, dataSeqs.sorted()) }
+        }
     }
 }
