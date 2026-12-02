@@ -3,8 +3,9 @@ import Foundation
 /// 勋章馆 / 排行榜 / 勋章详情 的内存缓存层：5 分钟 TTL + in-flight 去重。
 /// 解析全部交给 `QqApi`，这里只做缓存、并发编排与落盘；皮肤序列在 `MedalSkins.swift`。
 final class MedalRepository: @unchecked Sendable {
-    private let store: AppStore
-    private let api: QqApi
+    /// 皮肤序列的扩展（`MedalSkins.swift`）也要用这两个依赖。
+    let store: AppStore
+    let api: QqApi
 
     private var pageCache: [String: (expire: Date, page: MedalHallPage)] = [:]
     private var pageInflight: [String: Task<MedalHallPage, Error>] = [:]
