@@ -103,6 +103,7 @@ struct RootTabView: View {
         skin.seqNo = "NO.0128"
         skin.unlockedDate = "2025-12-09"
         skin.userCount = 18033
+        skin.isUnlocked = true
         return skin
     }
 
