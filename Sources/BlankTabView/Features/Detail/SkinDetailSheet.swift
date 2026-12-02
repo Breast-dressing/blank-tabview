@@ -1,7 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 皮肤详情：与奖章详情共用同一个弹窗外壳 `DetailSheetShell`。
+extension SkinItem: Identifiable {}
+
+/// 单个皮肤详情：与奖章详情共用同一个弹窗外壳 `DetailSheetShell`。
 struct SkinDetailSheet: View {
     let skin: SkinItem
     let seriesName: String
