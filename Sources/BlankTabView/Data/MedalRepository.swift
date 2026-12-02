@@ -205,11 +205,15 @@ final class MedalRepository: @unchecked Sendable {
         for skin in store.skinCache(medalId, memberId: uin) {
             map[skin.seq] = skin
         }
+        // 只给展示成员同步列表缩略图；其他成员不落盘、不刷新。
+        var thumbDone: Set<Int> = []
         if !map.isEmpty {
             let shown = sortedSkins(map)
             // 先把本地存下的原图放出来，再在后台把这些图的本地副本重新拉一遍。
             onUpdate(shown)
-            Task { await refreshStoredSkinImages(shown, medalId: medalId, uin: uin, isActive: isActive) }
+            if isOwner {
+                Task { await refreshStoredSkinImages(shown, medalId: medalId, uin: uin, isActive: isActive) }
+            }
         }
 
         // 展示成员写记录、其他成员只读记录。
@@ -234,8 +238,7 @@ final class MedalRepository: @unchecked Sendable {
                 // 连续 50 个空：再复核一遍这 50 个序号（失败与真没皮肤在底层都返回空）。
                 confirms += 1
                 let tail = Array(Swift.max(1, currentSeq - 50)..<currentSeq)
-                var probe = await api.fetchSkinSeqs(uin: uin, seqs: tail, medalId: medalId)
-                probe = await localizeSkinImages(probe, refresh: true)
+                let probe = await api.fetchSkinSeqs(uin: uin, seqs: tail, medalId: medalId)
                 var recovered: [Int: SkinItem] = [:]
                 for skin in probe where !skin.pic.isEmpty {
                     recovered[skin.seq] = skin
@@ -246,9 +249,11 @@ final class MedalRepository: @unchecked Sendable {
                     emptySeqs.remove(seq)
                 }
                 emptyStreak = 0
-                let skins = sortedSkins(map)
+                var skins = sortedSkins(map)
+                skins = await localizeListThumbnails(skins, done: &thumbDone)
+                for skin in skins { map[skin.seq] = skin }
                 onUpdate(skins)
-                persistSkins(skins, medalId: medalId, uin: uin)
+                persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
                 if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
                 continue
             }
@@ -264,14 +269,12 @@ final class MedalRepository: @unchecked Sendable {
             }
             guard !seqs.isEmpty else { break }
 
-            let result = await localizeSkinImages(await api.fetchSkinSeqs(uin: uin, seqs: seqs, medalId: medalId), refresh: true)
-            var got: [Int: SkinItem] = [:]
-            for skin in result where !skin.pic.isEmpty {
-                got[skin.seq] = skin
+            let fetched = await api.fetchSkinSeqs(uin: uin, seqs: seqs, medalId: medalId)
+            for skin in fetched where !skin.pic.isEmpty {
+                map[skin.seq] = skin
             }
             for seq in seqs {
-                if let skin = got[seq] {
-                    map[seq] = skin
+                if map[seq] != nil {
                     emptyStreak = 0
                 } else {
                     emptyStreak += 1
@@ -279,14 +282,18 @@ final class MedalRepository: @unchecked Sendable {
                 }
             }
 
-            let skins = sortedSkins(map)
+            // 列表页只展示每个系列最前面 3 张：只有这几张的原图先落盘，
+            // 其余等进系列、格子真正出现在屏幕上时再按需下载，不预加载。
+            var skins = sortedSkins(map)
+            skins = await localizeListThumbnails(skins, done: &thumbDone)
+            for skin in skins { map[skin.seq] = skin }
             if !skins.isEmpty { onUpdate(skins) }
-            persistSkins(skins, medalId: medalId, uin: uin)
+            persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
             if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
         }
 
         let skins = sortedSkins(map)
-        persistSkins(skins, medalId: medalId, uin: uin)
+        persistSkins(skins, medalId: medalId, uin: uin, isOwner: isOwner)
         if isOwner { store.saveSkinEmptySeqs(medalName, seqs: emptySeqs.sorted()) }
         if !skins.isEmpty { onUpdate(skins) }
     }
@@ -324,8 +331,10 @@ final class MedalRepository: @unchecked Sendable {
         }
     }
 
+    /// 皮肤数据只存展示成员（本人）：其他成员每次现拉，不落盘。
     /// 缓存里只放已经落成本地原图的皮肤：图片直链会过期，不写进磁盘。
-    private func persistSkins(_ skins: [SkinItem], medalId: String, uin: String) {
+    private func persistSkins(_ skins: [SkinItem], medalId: String, uin: String, isOwner: Bool) {
+        guard isOwner else { return }
         store.saveSkinCache(
             medalId,
             memberId: uin,
@@ -333,19 +342,39 @@ final class MedalRepository: @unchecked Sendable {
         )
     }
 
-    /// 新拉到的皮肤先把图片存成本地原图，`pic` 换成本地路径。
-    private func localizeSkinImages(_ skins: [SkinItem], refresh: Bool = false) async -> [SkinItem] {
-        let remotes = skins.map(\.pic).filter {
-            !$0.isEmpty && !RemoteImageLoader.isLocalPath($0)
+    /// 列表页每个系列只展示最前面 3 张：只把这 3 张的原图落盘。
+    /// `done` 跨批次记录已经下过的序号，避免重复下载；其余皮肤等进系列后按需下载。
+    private func localizeListThumbnails(
+        _ skins: [SkinItem],
+        done: inout Set<Int>,
+        limit: Int = 3
+    ) async -> [SkinItem] {
+        var buckets: [String: [SkinItem]] = [:]
+        for skin in skins where !skin.pic.isEmpty {
+            buckets[seriesKey(of: skin), default: []].append(skin)
         }
-        guard !remotes.isEmpty else { return skins }
-        let localized = await ImageFileStore.localize(remotes, refresh: refresh)
+        var targets: [SkinItem] = []
+        for list in buckets.values {
+            for skin in list.sorted(by: { $0.seq < $1.seq }).prefix(limit) {
+                guard !RemoteImageLoader.isLocalPath(skin.pic), !done.contains(skin.seq) else { continue }
+                done.insert(skin.seq)
+                targets.append(skin)
+            }
+        }
+        guard !targets.isEmpty else { return skins }
+        let localized = await ImageFileStore.localize(targets.map(\.pic))
         guard !localized.isEmpty else { return skins }
         return skins.map { skin in
             var copy = skin
             if let path = localized[skin.pic] { copy.pic = path }
             return copy
         }
+    }
+
+    /// 系列分组键，与列表页的分组口径保持一致。
+    private func seriesKey(of skin: SkinItem) -> String {
+        let raw = skin.categId.trimmingCharacters(in: .whitespaces)
+        return (raw.isEmpty || raw == "0" || raw.lowercased() == "other") ? "other" : raw
     }
 
     private func sortedSkins(_ map: [Int: SkinItem]) -> [SkinItem] {
