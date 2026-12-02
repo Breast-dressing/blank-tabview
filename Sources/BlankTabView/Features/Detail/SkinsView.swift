@@ -198,7 +198,7 @@ struct SkinsView: View {
                 // 加载中 / 暂无数据都复用同一套块 UI，只喂占位项。
                 ForEach(0..<2, id: \.self) { index in
                     SeriesSection(title: "", card: true) {
-                        SkinTileGrid(items: Self.placeholderSkins(ns: index), zoomNamespace: nil) { _ in }
+                        DetailTileGrid(tiles: Self.placeholderTiles(ns: index), zoomNamespace: nil) { _ in }
                     }
                 }
             } else {
@@ -209,8 +209,12 @@ struct SkinsView: View {
                         onTrailingTap: { pendingSeries = route(for: group) },
                         card: true
                     ) {
-                        SkinTileGrid(items: Array(group.skins.prefix(3)), zoomNamespace: zoomNS) { skin in
+                        DetailTileGrid(
+                            tiles: Array(group.skins.prefix(3)).map(DetailTile.init(skin:)),
+                            zoomNamespace: zoomNS
+                        ) { tile in
                             guard !dismissLock else { return }
+                            guard let skin = group.skins.first(where: { $0.id == tile.id }) else { return }
                             selectedSeries = group.name
                             selectedSkin = skin
                         }
@@ -276,11 +280,9 @@ struct SkinsView: View {
         return custom.isEmpty ? group.name : custom
     }
 
-    static func placeholderSkins(ns: Int) -> [SkinItem] {
+    static func placeholderTiles(ns: Int) -> [DetailTile] {
         (0..<3).map { index in
-            var skin = SkinItem()
-            skin.id = "placeholder-\(ns)-\(index)"
-            return skin
+            DetailTile(id: "placeholder-\(ns)-\(index)", name: "", subtitle: "", pic: "")
         }
     }
 
@@ -350,8 +352,12 @@ struct SkinSeriesPage: View {
                     .padding(.horizontal, 16)
             } else {
                 SeriesSection(title: "") {
-                    SkinTileGrid(items: skins.sorted { $0.seq < $1.seq }, zoomNamespace: zoomNS) { skin in
+                    DetailTileGrid(
+                        tiles: skins.sorted { $0.seq < $1.seq }.map(DetailTile.init(skin:)),
+                        zoomNamespace: zoomNS
+                    ) { tile in
                         guard !dismissLock else { return }
+                        guard let skin = skins.first(where: { $0.id == tile.id }) else { return }
                         selectedSkin = skin
                     }
                 }
@@ -373,72 +379,6 @@ struct SkinSeriesPage: View {
         Task {
             try? await Task.sleep(nanoseconds: 400_000_000)
             dismissLock = false
-        }
-    }
-}
-
-/// 皮肤卡：透明圆角矩形包住图片 / 名字 / 日期，同时作为 zoom 过渡的出发点。
-struct SkinTileCell: View {
-    let skin: SkinItem
-    @State private var image: UIImage?
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .saturation(skin.isUnlocked ? 1 : 0)
-                        .opacity(skin.isUnlocked ? 1 : 0.55)
-                } else {
-                    ProgressView()
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 86)
-            .task(id: skin.pic) {
-                image = await RemoteImageLoader.image(for: skin.pic)
-            }
-
-            Text(skin.name)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-
-            Text(skin.isUnlocked ? skin.subtitle : "待解锁")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-    }
-}
-
-/// 皮肤三列格。整块（图片 + 名字 + 日期）包在透明圆角矩形里，zoom 挂在这块矩形上。
-struct SkinTileGrid: View {
-    let items: [SkinItem]
-    var zoomNamespace: Namespace.ID? = nil
-    let onTap: (SkinItem) -> Void
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
-
-    var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-            ForEach(items, id: \.self) { skin in
-                Button {
-                    onTap(skin)
-                } label: {
-                    SkinTileCell(skin: skin)
-                        .padding(6)
-                }
-                .buttonStyle(.plain)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.clear)
-                )
-                .matchedTransitionSourceIfAvailable(id: skin.id, in: zoomNamespace)
-            }
         }
     }
 }
