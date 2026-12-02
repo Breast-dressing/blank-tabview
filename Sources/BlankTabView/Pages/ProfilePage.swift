@@ -72,8 +72,8 @@ struct ProfilePage: View {
             MedalModuleView(memberId: memberId, moduleId: moduleId, moduleName: moduleName, tabName: tabName)
         case let .skins(memberId, medalId, medalName, scheme):
             SkinsView(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
-        case let .skinSeries(member, artistName, seriesName, skins):
-            SkinSeriesView(member: member, artistName: artistName, seriesName: seriesName, skins: skins)
+        case let .skinSeries(route):
+            SkinSeriesView(route: route)
         case let .family(family):
             FamilyDetailView(family: family)
         case let .member(memberId):
