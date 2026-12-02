@@ -215,14 +215,15 @@ struct SkinsView: View {
                         ) { tile in
                             guard !dismissLock else { return }
                             guard let skin = group.skins.first(where: { $0.id == tile.id }) else { return }
-                            selectedSeries = group.name
+                            selectedSeries = seriesTitle(for: group)
                             selectedSkin = skin
                         }
                     }
                     // 长按出系统原生选项菜单（二级菜单，不自绘）。
                     .contextMenu {
                         Button {
-                            editDraft = seriesTitle(for: group)
+                            // 输入框默认空着，提示文字里放当前系列名。
+                            editDraft = ""
                             editingSeriesName = group.name
                         } label: {
                             Text("编辑名字")
@@ -261,13 +262,17 @@ struct SkinsView: View {
             get: { editingSeriesName != nil },
             set: { if !$0 { editingSeriesName = nil } }
         )) {
-            TextField("系列名字", text: $editDraft)
+            TextField("", text: $editDraft, prompt: Text(displayTitle(editingSeriesName ?? "")))
             Button("取消", role: .cancel) { editingSeriesName = nil }
             Button("保存") {
                 if let key = editingSeriesName {
-                    renamedSeries[key] = editDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                    // 与「隐藏系列」同一套作用域：按勋章存，不是只对这个成员生效。
-                    MedalLocalStore.saveSeriesNames(model.medalId, renamedSeries)
+                    let draft = editDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    // 空着保存＝不修改，保留当前名字。
+                    if !draft.isEmpty {
+                        renamedSeries[key] = draft
+                        // 与「隐藏系列」同一套作用域：按勋章存，不是只对这个成员生效。
+                        MedalLocalStore.saveSeriesNames(model.medalId, renamedSeries)
+                    }
                 }
                 editingSeriesName = nil
             }
@@ -276,8 +281,13 @@ struct SkinsView: View {
 
     /// 系列显示名：本地改过名字就用改后的名字。
     private func seriesTitle(for group: SkinSeriesGroup) -> String {
-        let custom = renamedSeries[group.name] ?? ""
-        return custom.isEmpty ? group.name : custom
+        displayTitle(group.name)
+    }
+
+    /// 按分组键取显示名（编辑弹窗的提示文字也用它）。
+    private func displayTitle(_ key: String) -> String {
+        let custom = renamedSeries[key] ?? ""
+        return custom.isEmpty ? key : custom
     }
 
     static func placeholderTiles(ns: Int) -> [DetailTile] {
@@ -309,7 +319,7 @@ struct SkinsView: View {
         .skinSeries(
             member: model.member,
             artistName: model.artistName,
-            seriesName: group.name,
+            seriesName: seriesTitle(for: group),
             skins: group.skins
         )
     }
