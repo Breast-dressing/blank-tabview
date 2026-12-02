@@ -169,7 +169,7 @@ final class MedalsHallModel: ObservableObject {
 
     func openTile(_ item: MedalItem, tabName: String, seriesName: String) -> ProfileDestination? {
         if tabName.contains("乐迷") {
-            return .skins(
+            return .fanMedal(
                 memberId: memberId,
                 medalId: item.medalId,
                 medalName: item.name,
@@ -351,14 +351,8 @@ struct MedalsHallView: View {
         switch route {
         case let .medalModule(memberId, moduleId, moduleName, tabName):
             MedalModuleView(memberId: memberId, moduleId: moduleId, moduleName: moduleName, tabName: tabName)
-        case let .skins(memberId, medalId, medalName, scheme):
-            SkinsView(
-                memberId: memberId,
-                medalId: medalId,
-                medalName: medalName,
-                scheme: scheme,
-                seedMember: model.member
-            )
+        case let .fanMedal(memberId, medalId, medalName, scheme):
+            FanMedalDetailView(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
         default:
             EmptyView()
         }
