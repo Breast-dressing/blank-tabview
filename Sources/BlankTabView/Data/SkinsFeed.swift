@@ -17,10 +17,11 @@ struct SkinSeriesGroup: Identifiable {
 
 /// 「一个勋章 + 一个成员」的乐迷皮肤数据源，全 App 共用同一份实例。
 ///
-/// 数据只有三步，不再按序号逐个去猜：
-/// 1. 初始化时用本地缓存直接上屏（编号、日期、人数、分享链接、原图文件都在本地）；
-/// 2. 页面出现时用 `GetSkinShowList` 分页把这一枚勋章的全部皮肤拉齐，边拉边合并刷新；
-/// 3. 只有展示成员（本人）的数据落盘。图片由格子出现时按需下载并落成本地原图，不预下载。
+/// 数据只有三步：
+/// 1. 初始化时用本地缓存直接上屏（编号、日期、人数、系列、原图文件都在本地）；
+/// 2. 每次浏览都走一次序号扫描（从上一个有皮肤的序号往前 40 个开始，连续 50 个空就停），
+///    边解析边回调，列表逐批变长；
+/// 3. 只有展示成员（本人）的数据落盘：皮肤元数据 + 这枚勋章有皮肤的序号。
 @MainActor
 final class SkinsFeed: ObservableObject {
     /// 按「勋章 + 成员」复用实例：列表页和系列页拿到的是同一份数据，不会各自拉一半。
@@ -59,12 +60,11 @@ final class SkinsFeed: ObservableObject {
     @Published private(set) var artistName = ""
     @Published private(set) var skins: [SkinItem] = []
     @Published private(set) var total = 0
-    /// 正在按页刷新（首屏用本地数据，刷新结果逐页覆盖）。
+    /// 正在扫描（首屏用本地数据，扫描结果逐批覆盖）。
     @Published private(set) var isRefreshing = false
     @Published private(set) var errorText: String?
 
     private let isDemo: Bool
-    private var isLoaded = false
 
     private init(memberId: String, medalId: String, medalName: String, scheme: String, seedMember: Member?) {
         self.memberId = memberId
@@ -84,7 +84,6 @@ final class SkinsFeed: ObservableObject {
         if demo {
             self.skins = Self.demoSkins
             self.total = skins.count
-            self.isLoaded = true
         } else {
             // 本地缓存先上屏：只有展示成员有缓存，其他成员每次现拉。
             self.skins = services.medals.cachedSkins(medalId, memberId: memberId)
@@ -135,44 +134,52 @@ final class SkinsFeed: ObservableObject {
 
     // MARK: 加载
 
-    /// 页面出现时调用：整份数据只刷一次，返回本页不会重复请求。
+    /// 页面出现时调用：每次都做一次尾部校验扫描（从上一个有皮肤的序号往前 40 个开始），
+    /// 已有数据先留着，扫到新数据再逐批覆盖，所以退回来不会变空。
     func load() async {
-        guard !isLoaded, !isRefreshing else { return }
+        guard !isDemo, !isRefreshing else { return }
         isRefreshing = true
         errorText = nil
-        do {
-            try await refreshAllPages()
-            isLoaded = true
-        } catch {
-            errorText = (error as? ApiError)?.message ?? error.localizedDescription
+
+        if let list = try? await services.medals.skinTotal(medalId: medalId, encUin: memberId),
+           list.total > 0 {
+            total = list.total
         }
+
+        let owner = isOwner
+        await services.medals.scanSkins(
+            medalId: medalId,
+            uin: memberId,
+            isActive: { true },
+            onBatch: { [weak self] list, _ in
+                Task { @MainActor in
+                    guard let self, !list.isEmpty else { return }
+                    self.skins = list
+                    if owner {
+                        self.services.medals.persistSkins(
+                            list,
+                            medalId: self.medalId,
+                            memberId: self.memberId
+                        )
+                    }
+                }
+            }
+        )
+
         isRefreshing = false
+        await prefetchSeriesHeads()
         await loadArtistName()
     }
 
-    /// 从第一页拉到没有下一页：每页都合并进当前列表并落盘，所以第 N 页到货时列表已经变长。
-    private func refreshAllPages() async throws {
-        var merged: [String: SkinItem] = [:]
-        for skin in skins { merged[Self.itemKey(of: skin)] = skin }
-
-        var cursor = ""
-        var page = 0
-        while true {
-            let list = try await services.medals.skinPage(medalId: medalId, uin: memberId, cursor: cursor)
-            for skin in list.skins where !skin.pic.isEmpty {
-                merged[Self.itemKey(of: skin)] = skin
-            }
-            skins = merged.values.sorted { lhs, rhs in
-                lhs.seq == rhs.seq ? lhs.id < rhs.id : lhs.seq < rhs.seq
-            }
-            if list.total > 0 { total = list.total }
-            persist()
-
-            page += 1
-            let hasNext = list.hasMore && !list.nextCursor.isEmpty && list.nextCursor != cursor && page < 50
-            guard hasNext else { break }
-            cursor = list.nextCursor
-        }
+    /// 预加载：每个系列卡片上展示的 3 张皮肤图先落盘，点进系列时这三张直接是完整的。
+    private func prefetchSeriesHeads() async {
+        guard isOwner else { return }
+        let remotes = groups
+            .flatMap { $0.skins.prefix(3) }
+            .map(\.pic)
+            .filter { !$0.isEmpty }
+        guard !remotes.isEmpty else { return }
+        _ = await ImageFileStore.localize(remotes)
     }
 
     private func loadArtistName() async {
@@ -183,16 +190,6 @@ final class SkinsFeed: ObservableObject {
             encUin: memberId
         ) else { return }
         if let fan = detail.fan, !fan.name.isEmpty { artistName = fan.name }
-    }
-
-    /// 只存展示成员：元数据（编号/日期/人数/分享链接）进缓存，图片本身就是本地原图文件。
-    private func persist() {
-        guard isOwner, !medalId.isEmpty else { return }
-        services.medals.saveSkins(skins, medalId: medalId, memberId: memberId)
-    }
-
-    private static func itemKey(of skin: SkinItem) -> String {
-        skin.id.isEmpty ? "seq-\(skin.seq)" : skin.id
     }
 
     // MARK: 演示数据（仅 -demoSkins / -demoSeries 截图用）
