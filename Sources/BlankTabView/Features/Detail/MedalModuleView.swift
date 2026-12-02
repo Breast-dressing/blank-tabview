@@ -85,7 +85,7 @@ final class MedalModuleModel: ObservableObject {
 
     func openTile(_ item: MedalItem) -> ProfileDestination? {
         if tabName.contains("乐迷") {
-            return .skins(
+            return .fanMedal(
                 memberId: memberId,
                 medalId: item.medalId,
                 medalName: item.name,
@@ -187,8 +187,8 @@ struct MedalModuleView: View {
             get: { pendingPush != nil },
             set: { if !$0 { pendingPush = nil } }
         )) {
-            if let route = pendingPush, case let .skins(memberId, medalId, medalName, scheme) = route {
-                SkinsView(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
+            if let route = pendingPush, case let .fanMedal(memberId, medalId, medalName, scheme) = route {
+                FanMedalDetailView(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
             }
         }
     }
