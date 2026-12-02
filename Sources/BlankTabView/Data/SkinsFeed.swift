@@ -19,8 +19,8 @@ struct SkinSeriesGroup: Identifiable {
 ///
 /// 数据只有三步：
 /// 1. 初始化时用本地缓存直接上屏（编号、日期、人数、系列、原图文件都在本地）；
-/// 2. 进页面时走序号扫描：展示成员每次重扫尾部 40 个序号校验；其他成员按勋章存的序号表
-///    把皮肤全取一次（本次会话不重复拉），边解析边回调，列表逐批变长；
+/// 2. 进页面时先显示本地存的数据，再按序号扫描刷新：已存的皮肤全部重新取一遍覆盖，
+///    然后从最后一个序号往后找新增，边解析边回调，列表逐批变长；
 /// 3. 只有展示成员（本人）的数据落盘：皮肤元数据 + 这枚勋章有皮肤的序号。
 @MainActor
 final class SkinsFeed: ObservableObject {
@@ -136,7 +136,8 @@ final class SkinsFeed: ObservableObject {
 
     // MARK: 加载
 
-    /// 页面出现时调用。已有数据先留着，扫到新数据再逐批覆盖，所以退回来不会变空。
+    /// 页面出现时调用：先把本地数据摆上去，再刷新（已存的皮肤全部更新，之后继续找新增），
+    /// 扫到的新数据逐批覆盖，所以退回来不会变空。
     func load() async {
         guard !isDemo, !isRefreshing else { return }
         if !isOwner, didLoad { return }
