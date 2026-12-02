@@ -43,6 +43,8 @@ final class MedalsHallModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var member: Member
     @Published var sheetTarget: MedalSheetTarget?
+    /// 当前弹窗所属的系列（模块）名，弹窗标题栏显示它。
+    @Published var sheetSeries = ""
 
     private var page: MedalHallPage?
 
@@ -165,7 +167,7 @@ final class MedalsHallModel: ObservableObject {
 
     // MARK: - 勋章点击
 
-    func openTile(_ item: MedalItem, tabName: String) -> ProfileDestination? {
+    func openTile(_ item: MedalItem, tabName: String, seriesName: String) -> ProfileDestination? {
         if tabName.contains("乐迷") {
             return .skins(
                 memberId: memberId,
@@ -174,6 +176,7 @@ final class MedalsHallModel: ObservableObject {
                 scheme: item.scheme
             )
         }
+        sheetSeries = seriesName
         sheetTarget = MedalSheetTarget(
             medalId: item.medalId,
             medalName: item.name,
@@ -270,7 +273,12 @@ struct MedalsHallView: View {
         .task { await model.load() }
         .refreshable { await model.load() }
         .sheet(item: $model.sheetTarget) { target in
-            MedalDetailSheet(memberId: model.memberId, target: target, zoomNamespace: zoomNS)
+            MedalDetailSheet(
+                memberId: model.memberId,
+                target: target,
+                seriesName: model.sheetSeries,
+                zoomNamespace: zoomNS
+            )
         }
         .navigationDestination(isPresented: Binding(
             get: { pendingPush != nil },
@@ -302,7 +310,11 @@ struct MedalsHallView: View {
             zoomNamespace: zoomNS
         ) { tile in
             guard let item = module.items.first(where: { $0.medalId == tile.id }),
-                  let route = model.openTile(item, tabName: model.current?.tab.name ?? "乐迷") else { return }
+                  let route = model.openTile(
+                    item,
+                    tabName: model.current?.tab.name ?? "乐迷",
+                    seriesName: module.moduleName
+                  ) else { return }
             pendingPush = route
         }
         .padding(.horizontal, 16)
@@ -328,7 +340,7 @@ struct MedalsHallView: View {
                 zoomNamespace: zoomNS
             ) { tile in
                 guard let item = module.items.first(where: { $0.medalId == tile.id }),
-                      let route = model.openTile(item, tabName: tabName) else { return }
+                      let route = model.openTile(item, tabName: tabName, seriesName: module.moduleName) else { return }
                 pendingPush = route
             }
         }
