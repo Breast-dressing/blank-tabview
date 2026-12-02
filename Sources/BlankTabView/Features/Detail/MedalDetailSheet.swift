@@ -141,7 +141,11 @@ private struct MedalLevelPage: View {
         DetailSheetImage(image: image)
             .task(id: url) {
                 guard !url.isEmpty else { return }
-                image = await RemoteImageLoader.image(for: url)
+                if let local = ImageFileStore.localImage(for: url) {
+                    image = local
+                } else {
+                    image = await ImageFileStore.image(for: url)
+                }
             }
     }
 }
