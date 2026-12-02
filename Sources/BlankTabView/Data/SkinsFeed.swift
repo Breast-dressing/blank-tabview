@@ -19,8 +19,8 @@ struct SkinSeriesGroup: Identifiable {
 ///
 /// 数据只有三步：
 /// 1. 初始化时用本地缓存直接上屏（编号、日期、人数、系列、原图文件都在本地）；
-/// 2. 每次浏览都走一次序号扫描（从上一个有皮肤的序号往前 40 个开始，连续 50 个空就停），
-///    边解析边回调，列表逐批变长；
+/// 2. 进页面时走序号扫描：展示成员每次重扫尾部 40 个序号校验；其他成员按勋章存的序号表
+///    把皮肤全取一次（本次会话不重复拉），边解析边回调，列表逐批变长；
 /// 3. 只有展示成员（本人）的数据落盘：皮肤元数据 + 这枚勋章有皮肤的序号。
 @MainActor
 final class SkinsFeed: ObservableObject {
@@ -65,6 +65,8 @@ final class SkinsFeed: ObservableObject {
     @Published private(set) var errorText: String?
 
     private let isDemo: Bool
+    /// 非展示成员不落盘，本次会话取到过就不再重复整段拉取。
+    private var didLoad = false
 
     private init(memberId: String, medalId: String, medalName: String, scheme: String, seedMember: Member?) {
         self.memberId = memberId
@@ -134,10 +136,10 @@ final class SkinsFeed: ObservableObject {
 
     // MARK: 加载
 
-    /// 页面出现时调用：每次都做一次尾部校验扫描（从上一个有皮肤的序号往前 40 个开始），
-    /// 已有数据先留着，扫到新数据再逐批覆盖，所以退回来不会变空。
+    /// 页面出现时调用。已有数据先留着，扫到新数据再逐批覆盖，所以退回来不会变空。
     func load() async {
         guard !isDemo, !isRefreshing else { return }
+        if !isOwner, didLoad { return }
         isRefreshing = true
         errorText = nil
 
@@ -167,6 +169,7 @@ final class SkinsFeed: ObservableObject {
         )
 
         isRefreshing = false
+        didLoad = true
         await prefetchSeriesHeads()
         await loadArtistName()
     }
