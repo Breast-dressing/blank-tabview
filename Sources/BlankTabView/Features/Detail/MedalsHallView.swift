@@ -64,7 +64,8 @@ final class MedalsHallModel: ObservableObject {
     }
 
     static let demoTabs: [MedalTab] = (0..<9).map { index in
-        MedalTab(name: "分类 \(index + 1)", type: index, id: index)
+        // 首个分类取「乐迷」，截图里就能直接看到乐迷用的平铺样式。
+        MedalTab(name: index == 0 ? "乐迷" : "分类 \(index + 1)", type: index, id: index)
     }
 
     static let demoModules: [MedalModule] = (0..<3).map { index in
