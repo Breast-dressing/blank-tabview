@@ -26,6 +26,8 @@ enum ProfileDestination: Hashable {
     case medalHall(memberId: String)
     case medalModule(memberId: String, moduleId: String, moduleName: String, tabName: String)
     case skins(memberId: String, medalId: String, medalName: String, scheme: String)
+    /// 「已获得奖章 → 乐迷」里那枚乐迷勋章自己的详情页（歌手头像 + 成员四项）。
+    case fanMedal(memberId: String, medalId: String, medalName: String, scheme: String)
     case skinSeries(SkinSeriesRoute)
     case family(Family)
     case member(String)
