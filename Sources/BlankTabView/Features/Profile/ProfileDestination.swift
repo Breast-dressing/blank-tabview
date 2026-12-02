@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// 进入一个系列详情页需要的全部信息（数据本身来自 `SkinsFeed`，这里不塞皮肤数组）。
+struct SkinSeriesRoute: Hashable {
+    let member: Member
+    let artistName: String
+    let uin: String
+    let medalId: String
+    let medalName: String
+    /// 系列分组键（皮肤接口的 `CategID`）。
+    let seriesKey: String
+    /// 系列显示名（本地改过名就是改后的名字）。
+    let seriesName: String
+}
+
 /// 我的页可跳转的详情页。
 enum ProfileDestination: Hashable {
     case rank(
@@ -13,7 +26,7 @@ enum ProfileDestination: Hashable {
     case medalHall(memberId: String)
     case medalModule(memberId: String, moduleId: String, moduleName: String, tabName: String)
     case skins(memberId: String, medalId: String, medalName: String, scheme: String)
-    case skinSeries(member: Member, artistName: String, seriesName: String, skins: [SkinItem])
+    case skinSeries(SkinSeriesRoute)
     case family(Family)
     case member(String)
     case memberList(Family)
