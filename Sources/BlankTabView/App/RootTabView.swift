@@ -45,10 +45,15 @@ struct RootTabView: View {
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoSeries"))) {
             NavigationStack {
                 SkinSeriesView(
-                    member: Member(),
-                    artistName: "虞书欣",
-                    seriesName: "系列 1",
-                    skins: Array(SkinsModel.demoSkins.prefix(3))
+                    route: SkinSeriesRoute(
+                        member: Member(),
+                        artistName: "虞书欣",
+                        uin: "",
+                        medalId: "",
+                        medalName: "",
+                        seriesKey: "1",
+                        seriesName: "系列 1"
+                    )
                 )
             }
         }
