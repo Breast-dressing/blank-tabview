@@ -2,10 +2,13 @@ import SwiftUI
 import UIKit
 
 /// 奖章详情：与皮肤详情共用同一个弹窗外壳 `DetailSheetShell`（标题栏、媒体区、两行文本、玻璃「打开」按钮）。
+/// 标题栏显示系列（模块）名，名称位显示勋章名，编号与获得时间并到第二行。
 /// 同一枚勋章有多个分级时，弹窗内左右滑动切换，编号随当前分级变化。
 struct MedalDetailSheet: View {
     let memberId: String
     let target: MedalSheetTarget
+    /// 系列（模块）名：与皮肤弹窗一致，标题栏显示它。
+    var seriesName: String = ""
     var zoomNamespace: Namespace.ID? = nil
     /// 截图 / 调试时直接喂分级数据，跳过网络。
     var demoLevels: [MedalLevel]? = nil
@@ -46,18 +49,26 @@ struct MedalDetailSheet: View {
         return Fmt.compact(raw)
     }
 
-    /// 没有限定编号时，获得时间顶到编号位。
+    /// 名称位（原来是编号 / 日期那一行）：显示勋章名。
     private var primaryText: String {
-        if !numberText.isEmpty { return numberText }
-        return dateText.isEmpty ? "-" : dateText
+        let name = current.name.isEmpty ? target.medalName : current.name
+        return name
     }
 
-    /// 第二行：有编号时显示获得时间，再加上分级信息。
+    /// 第二行：限定编号 + 获得时间（编号在前，没有编号就只显示时间，不用占位符）+ 分级。
     private var secondaryText: String {
         var pieces: [String] = []
-        if !numberText.isEmpty && !dateText.isEmpty { pieces.append(dateText) }
+        if !numberText.isEmpty { pieces.append(numberText) }
+        if !dateText.isEmpty { pieces.append(dateText) }
         if pages.count > 1 { pieces.append("第 \(index + 1)/\(pages.count) 级") }
-        return pieces.isEmpty ? "--" : pieces.joined(separator: "  ")
+        return pieces.joined(separator: "  ")
+    }
+
+    /// 标题栏：与皮肤弹窗一致，显示系列名。
+    private var title: String {
+        let series = seriesName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !series.isEmpty { return series }
+        return target.medalName.isEmpty ? "勋章详情" : target.medalName
     }
 
     private var openURL: URL? {
@@ -66,7 +77,7 @@ struct MedalDetailSheet: View {
 
     var body: some View {
         DetailSheetShell(
-            title: target.medalName.isEmpty ? "勋章详情" : target.medalName,
+            title: title,
             primary: primaryText,
             secondary: secondaryText,
             shareText: target.medalName,

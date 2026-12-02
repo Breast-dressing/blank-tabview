@@ -1,9 +1,7 @@
 import SwiftUI
 import UIKit
 
-extension SkinItem: Identifiable {}
-
-/// 单个皮肤详情：与奖章详情共用同一个弹窗外壳 `DetailSheetShell`。
+/// 皮肤详情：与奖章详情共用同一个弹窗外壳 `DetailSheetShell`。
 struct SkinDetailSheet: View {
     let skin: SkinItem
     let seriesName: String
@@ -23,16 +21,21 @@ struct SkinDetailSheet: View {
 
     /// 原来的「限定编号 / 获得时间」位置改为展示皮肤名字。
     private var primaryText: String {
-        skin.name.isEmpty ? "-" : skin.name
+        skin.name
     }
 
-    /// 限定编号（没有就取获得时间）放在「已获得人数」前面，字号字重与人数一致。
+    /// 第二行：限定编号 + 获得时间（编号在前，没有编号就不显示、不用占位符）+ 已获得人数。
     /// 未获得时既没有编号也没有获得时间，直接显示「未获得」。
     private var secondaryText: String {
-        let count = skin.userCount > 0 ? "\(Fmt.thousands(skin.userCount)) 人已获得" : "- 人已获得"
-        guard skin.isUnlocked else { return "未获得  \(count)" }
-        let label = skin.seqNo.isEmpty ? skin.unlockedDate : skin.seqNo
-        return label.isEmpty ? count : "\(label)  \(count)"
+        let count = skin.userCount > 0 ? "\(Fmt.thousands(skin.userCount)) 人已获得" : ""
+        guard skin.isUnlocked else {
+            return count.isEmpty ? "未获得" : "未获得  \(count)"
+        }
+        var pieces: [String] = []
+        if !skin.seqNo.isEmpty { pieces.append(skin.seqNo) }
+        if !skin.unlockedDate.isEmpty { pieces.append(skin.unlockedDate) }
+        if !count.isEmpty { pieces.append(count) }
+        return pieces.joined(separator: "  ")
     }
 
     private var shareURL: URL {
