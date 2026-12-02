@@ -20,7 +20,7 @@ final class AppStore: @unchecked Sendable {
         static let familyArtistPrefix = "family_artist_"
         static let medalDataPrefix = "medal_data_"
         static let medalSkinsPrefix = "medal_skins_"
-        static let skinEmptyPrefix = "medal_skin_empty_v1_"
+        static let skinSeqsPrefix = "medal_skin_seqs_v1_"
     }
 
     private let defaults: UserDefaults
@@ -204,16 +204,17 @@ final class AppStore: @unchecked Sendable {
         defaults.set(data, forKey: Key.medalSkinsPrefix + skinKey(medalId, memberId))
     }
 
-    // MARK: - 皮肤空序号（按勋章名字共享）
+    // MARK: - 有皮肤的序号（按勋章存，与成员无关）
 
-    /// 展示成员解析过的「没有皮肤」的序号，同名字的勋章解析时可直接跳过。
-    func skinEmptySeqs(_ medalName: String) -> [Int] {
-        guard !medalName.isEmpty else { return [] }
-        return defaults.array(forKey: Key.skinEmptyPrefix + medalName) as? [Int] ?? []
+    /// 这枚乐迷勋章里「有皮肤数据」的序号（升序）。
+    /// 只对展示成员持有的勋章写入；有了这份表，再次扫描时就能跳过中间的空白序号。
+    func skinDataSeqs(_ medalId: String) -> [Int] {
+        guard !medalId.isEmpty else { return [] }
+        return defaults.array(forKey: Key.skinSeqsPrefix + medalId) as? [Int] ?? []
     }
 
-    func saveSkinEmptySeqs(_ medalName: String, seqs: [Int]) {
-        guard !medalName.isEmpty else { return }
-        defaults.set(seqs, forKey: Key.skinEmptyPrefix + medalName)
+    func saveSkinDataSeqs(_ medalId: String, seqs: [Int]) {
+        guard !medalId.isEmpty else { return }
+        defaults.set(seqs.sorted(), forKey: Key.skinSeqsPrefix + medalId)
     }
 }
