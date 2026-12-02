@@ -153,6 +153,76 @@ extension QqApi {
         return list
     }
 
+    /// 按 seq 批量抓皮肤详情页：每批最多 20 并发。
+    func fetchSkinSeqs(uin: String, seqs: [Int], medalId: String) async -> [SkinItem] {
+        guard !seqs.isEmpty else { return [] }
+        var items: [SkinItem] = []
+        var index = 0
+        while index < seqs.count {
+            let end = Swift.min(index + 20, seqs.count)
+            let chunk = Array(seqs[index..<end])
+            index = end
+            await withTaskGroup(of: SkinItem?.self) { group in
+                for seq in chunk {
+                    group.addTask { [self] in
+                        await fetchSingleSkin(medalId: medalId, seq: seq, uin: uin)
+                    }
+                }
+                for await result in group {
+                    if let result { items.append(result) }
+                }
+            }
+        }
+        return items
+    }
+
+    /// `skin_detail.html` 的 SSR → SkinItem；无图时返回 nil（不写入缓存）。
+    func fetchSingleSkin(medalId: String, seq: Int, uin: String, retries: Int = 1) async -> SkinItem? {
+        let targetId = "\(medalId)-\(seq)"
+        let decoded = uin.removingPercentEncoding ?? uin
+        let safeUin = decoded.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? decoded
+        let url = "\(Self.skinBase)/skin_detail.html?_hidehd=1&_fontscale=1&skin_id=\(targetId)&enc_uin=\(safeUin)"
+
+        do {
+            let html = try await http.getText(url, timeout: 15)
+            guard let ssr = Self.extractSsr(html), Self.int(ssr["code"]) == 0 else { return nil }
+            let data = Self.map(ssr["data"])
+            let info = Self.map(data["SkinInfo"])
+            guard !info.isEmpty else { return nil }
+
+            let levels = Self.list(info["LevelList"])
+            let level = levels.first ?? [:]
+            let pic = Self.str(level["Pic"])
+            guard !pic.isEmpty else { return nil }
+
+            let unlockedTs = Self.int(info["UnlockedTs"])
+            let unlocked = Self.int(level["State"]) == 2 || unlockedTs > 0
+            let tasks = Self.list(Self.map(level["LevelUnlockGuide"])["TaskList"])
+            let unlockTask = tasks.isEmpty ? "" : Self.str(tasks[0]["Title"])
+            let name = Self.str(info["Name"])
+
+            return SkinItem(
+                id: Self.str(info["ID"]).isEmpty ? targetId : Self.str(info["ID"]),
+                seq: seq,
+                name: name.isEmpty ? "(未命名)" : name,
+                pic: pic,
+                categId: Self.str(info["CategID"]),
+                seqNo: Self.str(level["SeqNo"]),
+                unlockedDate: unlockedTs > 0 ? Self.skinDate(unlockedTs) : "",
+                userCount: Self.int(info["UnlockedUserCnt"]),
+                isUnlocked: unlocked,
+                stateText: unlocked ? "已解锁" : "未解锁",
+                unlockTask: unlockTask,
+                bgColor: Self.str(level["BGColor"]).isEmpty ? "#FAFAFA" : Self.str(level["BGColor"])
+            )
+        } catch {
+            if retries > 0 {
+                return await fetchSingleSkin(medalId: medalId, seq: seq, uin: uin, retries: retries - 1)
+            }
+            return nil
+        }
+    }
+
     private static func skinDate(_ timestamp: Int) -> String {
         let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
         let formatter = DateFormatter()
