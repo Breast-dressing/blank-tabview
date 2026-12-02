@@ -74,7 +74,7 @@ enum ImageFileStore {
         return result
     }
 
-    // MARK: - 展示用（先本地原图，再后台刷新本地副本）
+    // MARK: - 取图（全 App 唯一入口）
 
     /// 本地已落盘的原图：`remote` 是图片直链时按地址换算文件名，本身是本地路径时直接读。
     static func localImage(for remote: String) -> UIImage? {
@@ -85,23 +85,16 @@ enum ImageFileStore {
         return UIImage(contentsOfFile: existing)
     }
 
-    /// 展示用的原图数据：内存里本次已下过就不再请求；否则从网络重下一份覆盖本地副本。
-    /// 网络失败时退回本地已有的那份，保证页面不会因为刷新失败变空。
-    static func displayData(for remote: String) async -> Data? {
+    /// 卡片 / 格子 / 详情弹窗共用这一个入口：
+    /// 本地已有原图就直接读，同一张图不会再下一份；没有才下载，并把下载到的**原始字节**
+    /// 原样落盘（不缩放、不二次压缩），之后弹窗读到的和格子里是同一个文件。
+    static func image(for remote: String) async -> UIImage? {
         let key = RemoteImageLoader.normalize(remote)
         guard !key.isEmpty else { return nil }
-        if RemoteImageLoader.isLocalPath(key) {
-            return try? Data(contentsOf: URL(fileURLWithPath: key))
-        }
-        if RemoteImageLoader.cached(key) != nil {
-            guard let existing = existingPath(for: key) else { return nil }
-            return try? Data(contentsOf: URL(fileURLWithPath: existing))
-        }
-        guard let data = await RemoteImageLoader.data(for: key, forceRefresh: true) else {
-            guard let existing = existingPath(for: key) else { return nil }
-            return try? Data(contentsOf: URL(fileURLWithPath: existing))
-        }
+        if let local = localImage(for: key) { return local }
+        if RemoteImageLoader.isLocalPath(key) { return nil }
+        guard let data = await RemoteImageLoader.data(for: key, forceRefresh: true) else { return nil }
         _ = save(data, for: key)
-        return data
+        return UIImage(data: data)
     }
 }

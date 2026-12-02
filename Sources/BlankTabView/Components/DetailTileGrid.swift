@@ -82,7 +82,7 @@ struct DetailTileCell: View {
     }
 
     /// 懒加载：只有真正出现在屏幕上的格子才会去取图。
-    /// 先显示本地已存的原图，再从网络重下一份覆盖本地副本。
+    /// 本地已有原图就直接显示，同一张图不会为弹窗再存一份。
     private func load() async {
         guard !tile.pic.isEmpty else {
             image = nil
@@ -92,9 +92,9 @@ struct DetailTileCell: View {
         if let local = ImageFileStore.localImage(for: tile.pic) {
             image = local
             failed = false
+            return
         }
-        if let data = await ImageFileStore.displayData(for: tile.pic),
-           let fresh = UIImage(data: data) {
+        if let fresh = await ImageFileStore.image(for: tile.pic) {
             image = fresh
             failed = false
         } else if image == nil {
