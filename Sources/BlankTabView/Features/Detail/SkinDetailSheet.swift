@@ -57,10 +57,13 @@ struct SkinDetailSheet: View {
             DetailSheetImage(image: image)
         }
         .task(id: skin.pic) {
+            // 和格子用同一份本地原图：有就直接读，没有才下载并原样落盘。
             if let localImage {
                 image = localImage
+            } else if let local = ImageFileStore.localImage(for: skin.pic) {
+                image = local
             } else {
-                image = await RemoteImageLoader.image(for: skin.pic)
+                image = await ImageFileStore.image(for: skin.pic)
             }
         }
     }
