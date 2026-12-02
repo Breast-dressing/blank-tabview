@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 // MARK: - Model
 
@@ -13,15 +12,13 @@ final class MedalModuleModel: ObservableObject {
     let tabName: String
 
     @Published private(set) var items: [MedalItem] = []
-    @Published private(set) var hasNext = false
     @Published private(set) var loading = true
     @Published private(set) var loadingMore = false
     @Published private(set) var error: String?
     @Published private(set) var member: Member
     @Published var sheetTarget: MedalSheetTarget?
 
-    private var lastPos = ""
-    private let pageSize = 21
+    private var finished = false
 
     init(memberId: String, moduleId: String, moduleName: String, tabName: String) {
         self.memberId = memberId
@@ -33,54 +30,75 @@ final class MedalModuleModel: ObservableObject {
 
     var unlockedCount: Int { items.filter { $0.attained }.count }
 
-    /// 成员信息下方文案：「的 + 系列名」。
     var headerSubtitle: String {
-        let artist = member.artistName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let series = moduleName.isEmpty ? "勋章馆" : moduleName
-        return artist.isEmpty ? "的\(series)" : "\(artist)的\(series)"
+        let name = moduleName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "的勋章" : "的\(name)"
+    }
+
+    static let demoItems: [MedalItem] = (0..<9).map { index in
+        var item = MedalItem()
+        item.medalId = "demo-series-\(index)"
+        item.name = "\(index + 1) 号勋章"
+        item.picUrl = ""
+        item.level = 3
+        item.state = 2
+        return item
     }
 
     func load() async {
         loading = true
+        loadingMore = false
         error = nil
+        finished = false
+        // 仅 CI 截图核对：-demoSeries 直接喂演示数据。
+        if ProcessInfo.processInfo.arguments.contains("-demoSeries") {
+            items = Self.demoItems
+            loading = false
+            return
+        }
         do {
-            let page = try await services.medals.modulePage(
-                url: services.hallURL(memberId),
+            let result = try await services.medals.modulePage(
+                services.hallURL(memberId),
                 moduleId: moduleId,
-                moduleName: moduleName,
-                pageSize: pageSize
+                encUin: services.medals.cachedHall(memberId)?.encUin ?? memberId
             )
-            items = page.module.items
-            hasNext = page.hasNext
-            lastPos = page.lastPos
+            items = result.items
+            finished = result.finished || result.items.isEmpty
+            error = nil
         } catch {
             self.error = error.localizedDescription
-            items = []
         }
         loading = false
     }
 
-    /// 划到底自动续拉：接口自带 HasNext / LastPos，直接翻页。
     func loadMoreIfNeeded() async {
-        guard hasNext, !loadingMore, !loading else { return }
+        guard !loadingMore, !loading, !finished else { return }
         loadingMore = true
+        defer { loadingMore = false }
         do {
-            let page = try await services.medals.modulePage(
-                url: services.hallURL(memberId),
+            let encUin = services.medals.cachedHall(memberId)?.encUin ?? memberId
+            let result = try await services.medals.modulePage(
+                services.hallURL(memberId),
                 moduleId: moduleId,
-                moduleName: moduleName,
-                lastPos: lastPos,
-                pageSize: pageSize
+                encUin: encUin,
+                more: true
             )
-            let existing = Set(items.map { $0.medalId })
-            items.append(contentsOf: page.module.items.filter { !existing.contains($0.medalId) })
-            hasNext = page.hasNext
-            lastPos = page.lastPos
+            guard !result.items.isEmpty else {
+                finished = true
+                return
+            }
+            let known = Set(items.map(\.medalId))
+            let fresh = result.items.filter { !known.contains($0.medalId) }
+            if fresh.isEmpty && !result.finished {
+                finished = true
+            } else {
+                items.append(contentsOf: fresh)
+                finished = result.finished
+            }
         } catch {
-            hasNext = false
-            self.error = error.localizedDescription
+            // 续拉失败不破坏已有列表，用户可以再划一次重试。
+            finished = false
         }
-        loadingMore = false
     }
 
     func openTile(_ item: MedalItem) -> ProfileDestination? {
@@ -107,7 +125,7 @@ final class MedalModuleModel: ObservableObject {
 
 // MARK: - View
 
-/// 乐迷皮肤系列详情页的勋章版：同一套 `DetailPageScaffold` + 三列直接平铺（不用卡片包裹）。
+/// 模块详情（卡片右上角「全部」进入）：与乐迷皮肤系列详情页同一套 UI，无卡片包裹、无工具栏标题。
 struct MedalModuleView: View {
     @StateObject private var model: MedalModuleModel
     @State private var pendingPush: ProfileDestination?
@@ -137,23 +155,23 @@ struct MedalModuleView: View {
             if model.loading {
                 // 加载中复用同一套块 UI，只是喂占位项。
                 SeriesSection(title: "") {
-                    ZoomedMedalTileGrid(items: MedalsHallView.placeholderItems(ns: 1), zoomNamespace: nil) { _ in }
+                    DetailTileGrid(tiles: MedalsHallView.placeholderTiles(ns: 1), zoomNamespace: nil) { _ in }
                 }
             } else if model.items.isEmpty {
                 DetailPageNotice(StateNotice(title: "这个模块还没有勋章"))
             } else {
                 // 与乐迷皮肤系列详情页一致：三列直接平铺，不用卡片包裹。
-                ZoomedMedalTileGrid(
-                    items: model.items,
+                DetailTileGrid(
+                    tiles: model.items.map(DetailTile.init(medal:)),
                     zoomNamespace: zoomNS,
                     onLastAppear: {
                         // 划到最后一张自动续拉，不再放「加载更多」按钮。
                         Task { await model.loadMoreIfNeeded() }
                     }
-                ) { item in
-                    if let route = model.openTile(item) {
-                        pendingPush = route
-                    }
+                ) { tile in
+                    guard let item = model.items.first(where: { $0.medalId == tile.id }),
+                          let route = model.openTile(item) else { return }
+                    pendingPush = route
                 }
                 .padding(.horizontal, 16)
 
