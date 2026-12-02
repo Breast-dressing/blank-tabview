@@ -63,6 +63,17 @@ struct RootTabView: View {
                 MedalsHallView(memberId: "demo")
             }
         }
+        // 仅用于 CI 截图核对：-demoFanMedal 时直接展示乐迷勋章详情页。
+        .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoFanMedal"))) {
+            NavigationStack {
+                FanMedalDetailView(
+                    memberId: "demo",
+                    medalId: "demo-medal",
+                    medalName: "虞书欣的乐迷",
+                    scheme: ""
+                )
+            }
+        }
         // 仅用于 CI 截图核对：-demoRank 时直接展示周榜详情页。
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoRank"))) {
             NavigationStack {
