@@ -47,8 +47,6 @@ final class SkinsModel: ObservableObject {
         self.member = seedMember ?? AppServices.shared.member(memberId)
     }
 
-    func stop() { flag.on = false }
-
     var displayTotal: Int { total > 0 ? total : skins.count }
 
     var headerSubtitle: String {
@@ -69,9 +67,16 @@ final class SkinsModel: ObservableObject {
             return
         }
 
-        let cached = services.medals.cachedSkins(medalId, memberId: memberId)
-        skins = cached
-        total = cached.count
+        // 只在首屏为空时用本地缓存铺底；从系列详情页返回时保留内存里的数据，不能被缓存覆盖成空。
+        if skins.isEmpty {
+            let cached = services.medals.cachedSkins(medalId, memberId: memberId)
+            if !cached.isEmpty {
+                skins = cached
+                total = Swift.max(total, cached.count)
+            }
+        }
+        // 从系列页返回会重新进来，这里把扫描开关打开，扫描才能继续往后续。
+        flag.on = true
         scanning = true
         error = nil
 
@@ -241,7 +246,6 @@ struct SkinsView: View {
         .navigationTitle(model.medalName.isEmpty ? "乐迷皮肤" : model.medalName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
-        .onDisappear { model.stop() }
         .navigationDestination(isPresented: Binding(
             get: { pendingSeries != nil },
             set: { if !$0 { pendingSeries = nil } }
