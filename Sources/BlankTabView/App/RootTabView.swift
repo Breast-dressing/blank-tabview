@@ -69,6 +69,7 @@ struct RootTabView: View {
             MedalDetailSheet(
                 memberId: "",
                 target: Self.demoMedalTarget,
+                seriesName: "系列 1",
                 demoLevels: Self.demoMedalLevels
             )
         }
@@ -99,7 +100,7 @@ struct RootTabView: View {
         var skin = SkinItem()
         skin.id = "demo"
         skin.name = "10日见习天使"
-        skin.seqNo = "-"
+        skin.seqNo = "NO.0128"
         skin.unlockedDate = "2025-12-09"
         skin.userCount = 18033
         return skin
