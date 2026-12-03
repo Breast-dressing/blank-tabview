@@ -271,7 +271,7 @@ private struct FanMedalHero: View {
     private func loadHero() async {
         guard let image = await ImageFileStore.image(for: heroImage) else { return }
         photo = image
-        reflection = HeroReflection.blurredMirror(of: image)
+        reflection = HeroReflection.blurredMirror(of: image, aspect: Self.ratio)
     }
 }
 
@@ -279,16 +279,32 @@ private struct FanMedalHero: View {
 private enum HeroReflection {
     private static let context = CIContext()
 
-    static func blurredMirror(of image: UIImage, radiusScale: CGFloat = 0.05) -> UIImage? {
+    /// `aspect` 是展示格的宽高比（与 `FanMedalHero.ratio` 一致）：
+    /// 先按它把原图居中裁成同一比例，模糊遮罩才能真正从拼接处那一行开始算，
+    /// 否则方形头像被 `scaledToFill` 裁掉上沿，接缝一进来就已经是糊的。
+    static func blurredMirror(of image: UIImage, aspect: CGFloat, radiusScale: CGFloat = 0.05) -> UIImage? {
         guard let cg = image.cgImage else { return nil }
-        let extent = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
+        let full = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
         let source = CIImage(cgImage: cg)
 
-        // 沿 x 轴镜像：水平翻转后再平移回原位置。
+        // 居中裁成展示格的比例。
+        var crop = full
+        let current = full.width / full.height
+        if current > aspect {
+            let width = full.height * aspect
+            crop = CGRect(x: (full.width - width) / 2, y: 0, width: width, height: full.height)
+        } else if current < aspect {
+            let height = full.width / aspect
+            crop = CGRect(x: 0, y: (full.height - height) / 2, width: full.width, height: height)
+        }
+        let extent = CGRect(x: 0, y: 0, width: crop.width, height: crop.height)
+
+        // 沿 x 轴镜像：水平翻转、平移回原位、裁到展示格。
         let mirrored = source
             .transformed(by: CGAffineTransform(scaleX: -1, y: 1))
-            .transformed(by: CGAffineTransform(translationX: extent.width, y: 0))
-            .cropped(to: extent)
+            .transformed(by: CGAffineTransform(translationX: full.width, y: 0))
+            .cropped(to: crop)
+            .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
 
         // 遮罩：上边（拼接处）黑 = 不模糊，底部白 = 模糊拉满。
         guard let gradient = CIFilter(name: "CILinearGradient", parameters: [
