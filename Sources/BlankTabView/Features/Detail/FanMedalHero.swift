@@ -7,13 +7,10 @@ import UIKit
 /// 两块先合成一张图（1:2），再整体走 `CIMaskedVariableBlur`：
 /// 遮罩从拼接处上方一点开始由黑转白，所以渐变模糊横跨拼接区域——
 /// 接缝处已经是轻微模糊，越往下越糊（Apple Music 艺人页那种延伸）。
-/// 图顶上方再补一条状态栏高度的镜像模糊，让图顶正好对齐安全区。
 struct FanMedalHero: View {
     let heroImage: String
     let signature: String
     let artistName: String
-    /// 状态栏那一条的高度：用镜像模糊把图延伸上去，图顶部正好对齐安全区。
-    let topInset: CGFloat
 
     @State private var composite: UIImage?
     @State private var signatureImage: UIImage?
@@ -22,30 +19,7 @@ struct FanMedalHero: View {
     private static let aspect: CGFloat = 0.5
 
     var body: some View {
-        VStack(spacing: 0) {
-            statusBarExtension
-            artwork
-        }
-    }
-
-    /// 状态栏那一条：头图顶部的镜像 + 模糊，顶部对齐安全区的那部分由它铺满。
-    @ViewBuilder
-    private var statusBarExtension: some View {
-        if topInset > 0, let composite {
-            GeometryReader { proxy in
-                Image(uiImage: composite)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: proxy.size.width, height: proxy.size.width * 2)
-                    // 上下翻转：翻转后的底边就是头图的顶边，接缝连续。
-                    .scaleEffect(x: 1, y: -1)
-                    // opaque: true —— 不让模糊把框外当透明，否则整条会泛白。
-                    .blur(radius: 12, opaque: true)
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
-                    .clipped()
-            }
-            .frame(height: topInset)
-        }
+        artwork
     }
 
     private var artwork: some View {
