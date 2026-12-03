@@ -37,8 +37,8 @@ struct FanMedalHero: View {
                     .resizable()
                     .scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.width * 2)
-                    // 围着底边上下翻转：镜像块的底边就是头图的顶边，接缝连续。
-                    .scaleEffect(x: 1, y: -1, anchor: .bottom)
+                    // 上下翻转：翻转后的底边就是头图的顶边，接缝连续。
+                    .scaleEffect(x: 1, y: -1)
                     // opaque: true —— 不让模糊把框外当透明，否则整条会泛白。
                     .blur(radius: 12, opaque: true)
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
