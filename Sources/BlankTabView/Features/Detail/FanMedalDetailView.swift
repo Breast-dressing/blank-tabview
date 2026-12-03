@@ -107,8 +107,10 @@ struct FanMedalDetailView: View {
                     signature: model.profile.signature,
                     artistName: model.artistName
                 )
-                // 背景延伸：头像继续铺到状态栏区域（系统把边缘镜像/模糊进安全区）。
+                // 背景延伸：状态栏那一条由系统把头图边缘镜像/模糊铺上去。
                 .backgroundExtensionEffect()
+                // 头像顶部对齐状态栏安全区（滚动区整体上移，导航栏浮在上面）。
+                .padding(.top, Self.topSafeInset)
 
                 memberRow
                     .padding(.horizontal, 16)
@@ -118,11 +120,22 @@ struct FanMedalDetailView: View {
             }
             .padding(.bottom, 28)
         }
+        .ignoresSafeArea(edges: .top)
         .scrollIndicators(.hidden)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+    }
+
+    /// 状态栏高度：内容上移到屏幕顶部后，头图再往下让出这一条。
+    private static var topSafeInset: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow }?
+            .safeAreaInsets.top ?? 0
     }
 
     private var memberRow: some View {
@@ -290,10 +303,7 @@ private enum HeroReflection {
         let reflection = source
             .transformed(by: CGAffineTransform(scaleX: 1, y: -1))
             .transformed(by: CGAffineTransform(translationX: 0, y: side))
-        // `clampedToExtent`：模糊时采样不会跑出画面，避免把页面底色一起糊进来（边缘泛白）。
-        let composite = top.composited(over: reflection)
-            .cropped(to: extent)
-            .clampedToExtent()
+        let composite = top.composited(over: reflection).cropped(to: extent)
 
         // 遮罩：底部白 = 模糊拉满，往上过拼接处继续收，到接缝上方 seamBand 处为黑 = 不模糊。
         guard let gradient = CIFilter(name: "CILinearGradient", parameters: [
