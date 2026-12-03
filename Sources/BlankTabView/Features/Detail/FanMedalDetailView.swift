@@ -105,8 +105,7 @@ struct FanMedalDetailView: View {
                 FanMedalHero(
                     heroImage: model.profile.heroImage,
                     signature: model.profile.signature,
-                    artistName: model.artistName,
-                    topInset: Self.topSafeInset
+                    artistName: model.artistName
                 )
 
                 memberRow
@@ -127,15 +126,6 @@ struct FanMedalDetailView: View {
         .task { await model.load() }
     }
 
-    /// 状态栏高度：内容整体上移到屏幕顶部后，头图顶部要让出的那一条。
-    private static var topSafeInset: CGFloat {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first { $0.isKeyWindow }?
-            .safeAreaInsets.top ?? 0
-    }
-
     private var memberRow: some View {
         HStack(spacing: 12) {
             AvatarCircle(urlString: model.member.pic, size: 46, showsRing: false)
@@ -151,7 +141,7 @@ struct FanMedalDetailView: View {
             HStack(alignment: .top, spacing: 0) {
                 entry("周榜", model.metrics?.displayWeekRank ?? "--", rankDestination(monthly: false))
                 entry("月榜", model.metrics?.displayMonthRank ?? "--", rankDestination(monthly: true))
-                entry("乐迷皮肤", model.metrics?.displaySkinCount ?? "--", skinsDestination)
+                entry("乐迷皮肤", metrics?.displaySkinCount ?? "--", skinsDestination)
                 entry("已获得奖章", model.metrics?.medalDesc ?? "--", .medalHall(memberId: model.memberId))
             }
         }
