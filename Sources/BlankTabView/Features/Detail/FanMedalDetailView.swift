@@ -72,6 +72,8 @@ extension FanMedalProfile {
     /// 仅用于 CI 截图核对。
     static let demo: FanMedalProfile = {
         var profile = FanMedalProfile()
+        // 一张真实歌手头像，截图里才能核对镜像 + 渐变模糊的接缝。
+        profile.heroImage = "https://y.gtimg.cn/music/photo_new/T001R800x800M0000031rIlo4Xka96_9.jpg"
         profile.artistName = "虞书欣"
         profile.level = 87
         profile.section = "传奇乐迷"
