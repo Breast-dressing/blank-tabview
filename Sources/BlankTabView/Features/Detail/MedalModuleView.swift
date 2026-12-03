@@ -83,15 +83,13 @@ final class MedalModuleModel: ObservableObject {
         loadingMore = false
     }
 
-    func openTile(_ item: MedalItem) -> ProfileDestination? {
-        if tabName.contains("乐迷") {
-            return .fanMedal(
-                memberId: memberId,
-                medalId: item.medalId,
-                medalName: item.name,
-                scheme: item.scheme
-            )
-        }
+    /// 乐迷 tab 的勋章走路由（乐迷勋章自己的详情页），其余 tab 弹窗。
+    func fanRoute(_ item: MedalItem) -> ProfileDestination? {
+        guard tabName.contains("乐迷") else { return nil }
+        return item.fanMedalRoute(memberId: memberId)
+    }
+
+    func openSheet(_ item: MedalItem) {
         sheetTarget = MedalSheetTarget(
             medalId: item.medalId,
             medalName: item.name,
@@ -101,7 +99,6 @@ final class MedalModuleModel: ObservableObject {
             number: MedalSheetTarget.numberText(of: item),
             cornerTitle: item.cornerTitle
         )
-        return nil
     }
 }
 
@@ -110,7 +107,6 @@ final class MedalModuleModel: ObservableObject {
 /// 乐迷皮肤系列详情页的勋章版：同一套 `DetailPageScaffold` + 三列直接平铺（不用卡片包裹）。
 struct MedalModuleView: View {
     @StateObject private var model: MedalModuleModel
-    @State private var pendingPush: ProfileDestination?
     @Namespace private var zoomNS
 
     init(memberId: String, moduleId: String, moduleName: String, tabName: String) {
@@ -149,11 +145,13 @@ struct MedalModuleView: View {
                     onLastAppear: {
                         // 划到最后一张自动续拉，不再放「加载更多」按钮。
                         Task { await model.loadMoreIfNeeded() }
+                    },
+                    destination: { tile in
+                        model.items.first { $0.medalId == tile.id }.flatMap(model.fanRoute)
                     }
                 ) { tile in
-                    guard let item = model.items.first(where: { $0.medalId == tile.id }),
-                          let route = model.openTile(item) else { return }
-                    pendingPush = route
+                    guard let item = model.items.first(where: { $0.medalId == tile.id }) else { return }
+                    model.openSheet(item)
                 }
                 .padding(.horizontal, 16)
 
@@ -182,14 +180,6 @@ struct MedalModuleView: View {
                 seriesName: model.moduleName,
                 zoomNamespace: zoomNS
             )
-        }
-        .navigationDestination(isPresented: Binding(
-            get: { pendingPush != nil },
-            set: { if !$0 { pendingPush = nil } }
-        )) {
-            if let route = pendingPush, case let .fanMedal(memberId, medalId, medalName, scheme) = route {
-                FanMedalDetailView(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
-            }
         }
     }
 }
