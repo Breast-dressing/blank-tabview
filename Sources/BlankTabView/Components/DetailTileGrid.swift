@@ -109,20 +109,36 @@ struct DetailTileGrid: View {
     var zoomNamespace: Namespace.ID? = nil
     /// 划到最后一张时触发，用于分页懒加载。
     var onLastAppear: (() -> Void)? = nil
+    /// 返回非空就用 `NavigationLink(value:)` 直接压栈，导航交给外层唯一的 destination；
+    /// 返回 nil（例如该格子要弹窗、不跳页）才走 `onTap`。
+    var destination: ((DetailTile) -> ProfileDestination?)? = nil
     let onTap: (DetailTile) -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 
+    private func cell(_ tile: DetailTile) -> some View {
+        DetailTileCell(tile: tile)
+            .padding(6)
+    }
+
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
             ForEach(tiles) { tile in
-                Button {
-                    onTap(tile)
-                } label: {
-                    DetailTileCell(tile: tile)
-                        .padding(6)
+                Group {
+                    if let route = destination?(tile) {
+                        NavigationLink(value: route) {
+                            cell(tile)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button {
+                            onTap(tile)
+                        } label: {
+                            cell(tile)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.plain)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(Color.clear)
