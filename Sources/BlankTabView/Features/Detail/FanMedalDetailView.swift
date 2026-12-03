@@ -87,6 +87,13 @@ extension FanMedalProfile {
 /// 顶部是歌手头像（左下角盖艺人名字，参考 Apple Music 艺人页），下面才是成员与四个数值。
 struct FanMedalDetailView: View {
     @StateObject private var model: FanMedalModel
+    @State private var pull = Pull()
+
+    /// 下拉回弹：stretch 是拉出来的距离，width 是内容宽度（用来算头图缩放）。
+    private struct Pull: Equatable {
+        var stretch: CGFloat = 0
+        var width: CGFloat = 1
+    }
 
     init(memberId: String, medalId: String, medalName: String, scheme: String) {
         _model = StateObject(
@@ -107,6 +114,9 @@ struct FanMedalDetailView: View {
                     signature: model.profile.signature,
                     artistName: model.artistName
                 )
+                // 下拉时头图跟着放大并顶住屏幕顶部，页面底色不会从上面漏出来。
+                .scaleEffect(heroScale, anchor: .top)
+                .offset(y: -pull.stretch)
 
                 memberRow
                     .padding(.horizontal, 16)
@@ -118,12 +128,27 @@ struct FanMedalDetailView: View {
         }
         .ignoresSafeArea(edges: .top)
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: Pull.self) { geometry in
+            Pull(
+                stretch: max(0, -geometry.contentOffset.y),
+                width: max(geometry.containerSize.width, 1)
+            )
+        } action: { _, newValue in
+            pull = newValue
+        }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         // 导航栏透明：头图压在工具栏图层下面，栏里的返回键浮在图上方。
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+    }
+
+    /// 头图原始高度 = 宽度 / aspect；按拉出的距离等比放大。
+    private var heroScale: CGFloat {
+        let height = pull.width / FanMedalHero.aspect
+        guard height > 0, pull.stretch > 0 else { return 1 }
+        return 1 + pull.stretch / height
     }
 
     private var memberRow: some View {
