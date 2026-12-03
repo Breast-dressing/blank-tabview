@@ -187,8 +187,7 @@ struct FanMedalDetailView: View {
                     .minimumScaleFactor(0.7)
                 if enabled {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9))
-                        .fontWeight(.semibold)
+                        .font(.system(size: 9, weight: .semibold))
                 }
             }
             .foregroundStyle(.secondary)
