@@ -107,6 +107,8 @@ struct FanMedalDetailView: View {
                     signature: model.profile.signature,
                     artistName: model.artistName
                 )
+                // 背景延伸：头像继续铺到状态栏区域（系统把边缘镜像/模糊进安全区）。
+                .backgroundExtensionEffect()
 
                 memberRow
                     .padding(.horizontal, 16)
@@ -288,7 +290,10 @@ private enum HeroReflection {
         let reflection = source
             .transformed(by: CGAffineTransform(scaleX: 1, y: -1))
             .transformed(by: CGAffineTransform(translationX: 0, y: side))
-        let composite = top.composited(over: reflection).cropped(to: extent)
+        // `clampedToExtent`：模糊时采样不会跑出画面，避免把页面底色一起糊进来（边缘泛白）。
+        let composite = top.composited(over: reflection)
+            .cropped(to: extent)
+            .clampedToExtent()
 
         // 遮罩：底部白 = 模糊拉满，往上过拼接处继续收，到接缝上方 seamBand 处为黑 = 不模糊。
         guard let gradient = CIFilter(name: "CILinearGradient", parameters: [
