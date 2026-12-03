@@ -126,8 +126,9 @@ private enum HeroReflection {
         // 镜像块的渐隐：接缝处还是不透明的模糊，往下 fadeScale 之后就完全透明，
         // 背景（页面底色）能透出来。
         guard let alphaMask = CIFilter(name: "CILinearGradient", parameters: [
+            // CI 坐标里 y 向上：接缝白，往下（y 变小）渐黑 → 屏幕上是镜像块往下渐隐。
             "inputPoint0": CIVector(x: 0, y: seamY),
-            "inputPoint1": CIVector(x: 0, y: seamY + side * fadeScale),
+            "inputPoint1": CIVector(x: 0, y: seamY - side * fadeScale),
             "inputColor0": CIColor(red: 1, green: 1, blue: 1),
             "inputColor1": CIColor(red: 0, green: 0, blue: 0)
         ])?.outputImage else { return nil }
