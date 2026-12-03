@@ -16,8 +16,10 @@ struct FanMedalHero: View {
     @State private var composite: UIImage?
     @State private var signatureImage: UIImage?
 
-    /// 头像本身是 1:1，拼上镜像后整块是 1:2。
-    static let aspect: CGFloat = 0.5
+    /// 镜像块从接缝往下的渐隐距离（相对正方形边长）——渐隐完就收尾，不留大块空白。
+    static let fadeScale: CGFloat = 0.25
+    /// 宽高比：正方形 + 渐隐那一段。
+    static let aspect: CGFloat = 1 / (1 + fadeScale)
 
     var body: some View {
         artwork
@@ -83,7 +85,7 @@ private enum HeroReflection {
         of image: UIImage,
         radiusScale: CGFloat = 0.05,
         seamBand: CGFloat = 0.18,
-        fadeScale: CGFloat = 0.45
+        fadeScale: CGFloat = FanMedalHero.fadeScale
     ) -> UIImage? {
         guard let cg = image.cgImage else { return nil }
         let full = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
