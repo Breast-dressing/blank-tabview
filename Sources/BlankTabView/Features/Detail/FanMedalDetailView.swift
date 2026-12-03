@@ -107,10 +107,8 @@ struct FanMedalDetailView: View {
                     signature: model.profile.signature,
                     artistName: model.artistName
                 )
-                // 背景延伸：状态栏那一条由系统把头图边缘镜像/模糊铺上去。
+                // 背景延伸：滚动区顶在安全区，系统把头图边缘镜像/模糊铺进状态栏与工具栏区域。
                 .backgroundExtensionEffect()
-                // 头像顶部对齐状态栏安全区（滚动区整体上移，导航栏浮在上面）。
-                .padding(.top, Self.topSafeInset)
 
                 memberRow
                     .padding(.horizontal, 16)
@@ -120,22 +118,12 @@ struct FanMedalDetailView: View {
             }
             .padding(.bottom, 28)
         }
-        .ignoresSafeArea(edges: .top)
         .scrollIndicators(.hidden)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
-    }
-
-    /// 状态栏高度：内容上移到屏幕顶部后，头图再往下让出这一条。
-    private static var topSafeInset: CGFloat {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first { $0.isKeyWindow }?
-            .safeAreaInsets.top ?? 0
     }
 
     private var memberRow: some View {
@@ -199,7 +187,8 @@ struct FanMedalDetailView: View {
                     .minimumScaleFactor(0.7)
                 if enabled {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 9))
+                        .fontWeight(.semibold)
                 }
             }
             .foregroundStyle(.secondary)
