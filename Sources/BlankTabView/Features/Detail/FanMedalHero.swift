@@ -5,7 +5,7 @@ import UIKit
 
 /// 顶部：歌手头像（正方形）+ 它沿 y 轴镜像后拼在下方的一块。
 /// 两块先合成一张图（1:2），再在接缝处做一段平滑渐变：
-/// 先沿平滑曲线淡出到透明，紧接着在同一段里把模糊加上去，
+/// 先按平滑曲线把镜像块渐变模糊，再在同一段里淡出到透明，
 /// 所以接缝处看不出分界线，镜像块自然融进页面底色。
 struct FanMedalHero: View {
     let heroImage: String
@@ -75,7 +75,7 @@ struct FanMedalHero: View {
     }
 }
 
-/// 沿 y 轴镜像 + 接缝处的平滑渐隐 / 渐变模糊。
+/// 沿 y 轴镜像 + 接缝处的渐变模糊 / 平滑渐隐。
 private enum HeroReflection {
     private static let context = CIContext()
 
@@ -114,25 +114,26 @@ private enum HeroReflection {
         let fadeEndY = seamY - side * fadeScale
 
         // 平滑渐变（smoothstep 曲率，两端斜率为 0），接缝处不会有可见的分界线。
+        // 模糊的起点放在接缝上方，接缝处的镜像痕迹会被糊掉；透明从接缝开始同一段淡出。
         guard
             let alphaMask = smoothRamp(from: seamY, color0: .white, to: fadeEndY, color1: .black, extent: extent),
-            let blurMask = smoothRamp(from: seamY, color0: .black, to: fadeEndY, color1: .white, extent: extent)
+            let blurMask = smoothRamp(from: seamY + side * 0.18, color0: .black, to: fadeEndY, color1: .white, extent: extent)
         else { return nil }
 
-        // 第一步：渐变透明。接缝处仍不透明（斜率为 0），往下平滑淡出到完全透明。
-        guard let fade = CIFilter(name: "CIBlendWithMask") else { return nil }
-        fade.setValue(composite, forKey: kCIInputImageKey)
-        fade.setValue(CIImage(color: .clear).cropped(to: extent), forKey: kCIInputBackgroundImageKey)
-        fade.setValue(alphaMask, forKey: kCIInputMaskImageKey)
-
-        // 第二步：渐变模糊。同一段里模糊从 0 涨到拉满，越往下越糊。
-        guard let faded = fade.outputImage,
-              let blur = CIFilter(name: "CIMaskedVariableBlur") else { return nil }
-        blur.setValue(faded, forKey: kCIInputImageKey)
+        // 第一步：渐变模糊。先对完整的镜像图做模糊，模糊读到的都是图自己的颜色，不会掺进页面底色。
+        guard let blur = CIFilter(name: "CIMaskedVariableBlur") else { return nil }
+        blur.setValue(composite, forKey: kCIInputImageKey)
         blur.setValue(blurMask, forKey: "inputMask")
         blur.setValue(side * radiusScale, forKey: kCIInputRadiusKey)
 
-        guard let output = blur.outputImage,
+        // 第二步：渐变透明。再把模糊结果沿平滑曲线淡出到完全透明。
+        guard let blurred = blur.outputImage,
+              let fade = CIFilter(name: "CIBlendWithMask") else { return nil }
+        fade.setValue(blurred, forKey: kCIInputImageKey)
+        fade.setValue(CIImage(color: .clear).cropped(to: extent), forKey: kCIInputBackgroundImageKey)
+        fade.setValue(alphaMask, forKey: kCIInputMaskImageKey)
+
+        guard let output = fade.outputImage,
               let rendered = context.createCGImage(
                 output,
                 from: extent,
