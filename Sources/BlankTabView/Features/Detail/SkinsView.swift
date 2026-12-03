@@ -8,7 +8,6 @@ struct SkinsView: View {
     @StateObject private var feed: SkinsFeed
     @State private var selectedSkin: SkinItem?
     @State private var selectedSeries = ""
-    @State private var pendingSeries: SkinSeriesRoute?
     /// 刚关掉弹窗的 0.4 秒内不接收新的点击，避免关闭动画中再开另一个弹窗。
     @State private var dismissLock = false
     /// 长按系列卡片的「编辑名字 / 隐藏系列」，两者都按勋章存、对所有成员一致生效。
@@ -55,7 +54,7 @@ struct SkinsView: View {
                     SeriesSection(
                         title: seriesTitle(for: group),
                         trailing: "已收集 \(group.unlockedCount)/\(group.skins.count)",
-                        onTrailingTap: { pendingSeries = route(for: group) },
+                        trailingLink: .skinSeries(route(for: group)),
                         card: true
                     ) {
                         DetailTileGrid(
@@ -90,14 +89,6 @@ struct SkinsView: View {
         .navigationTitle(feed.medalName.isEmpty ? "乐迷皮肤" : feed.medalName)
         .navigationBarTitleDisplayMode(.inline)
         .task { await feed.load() }
-        .navigationDestination(isPresented: Binding(
-            get: { pendingSeries != nil },
-            set: { if !$0 { pendingSeries = nil } }
-        )) {
-            if let route = pendingSeries {
-                SkinSeriesView(route: route)
-            }
-        }
         .sheet(item: $selectedSkin, onDismiss: unlockDelay) { skin in
             SkinDetailSheet(
                 skin: skin,
