@@ -36,6 +36,8 @@ struct SeriesSection<Content: View>: View {
     let title: String
     let trailing: String?
     let onTrailingTap: (() -> Void)?
+    /// 有值就把「全部」做成值路由的 NavigationLink（不再自己维护 isPresented 状态）。
+    var trailingLink: ProfileDestination? = nil
     let card: Bool
     let content: Content
 
@@ -43,17 +45,32 @@ struct SeriesSection<Content: View>: View {
         title: String,
         trailing: String? = nil,
         onTrailingTap: (() -> Void)? = nil,
+        trailingLink: ProfileDestination? = nil,
         card: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.trailing = trailing
         self.onTrailingTap = onTrailingTap
+        self.trailingLink = trailingLink
         self.card = card
         self.content = content()
     }
 
     private var showsHeader: Bool { !title.isEmpty || trailing != nil }
+
+    private func trailingLabel(_ text: String) -> some View {
+        HStack(spacing: 2) {
+            Text(text)
+                .font(.footnote)
+                .monospacedDigit()
+            Image(systemName: "chevron.right")
+                .font(.footnote)
+                .fontWeight(.semibold)
+        }
+        .foregroundStyle(.secondary)
+        .contentShape(Rectangle())
+    }
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -64,22 +81,20 @@ struct SeriesSection<Content: View>: View {
             Spacer(minLength: 8)
 
             if let trailing {
-                Button {
-                    onTrailingTap?()
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(trailing)
-                            .font(.footnote)
-                            .monospacedDigit()
-                        Image(systemName: "chevron.right")
-                            .font(.footnote)
-                            .fontWeight(.semibold)
+                if let trailingLink {
+                    NavigationLink(value: trailingLink) {
+                        trailingLabel(trailing)
                     }
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        onTrailingTap?()
+                    } label: {
+                        trailingLabel(trailing)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(onTrailingTap == nil)
                 }
-                .buttonStyle(.plain)
-                .disabled(onTrailingTap == nil)
             }
         }
     }
@@ -111,7 +126,7 @@ struct SeriesSection<Content: View>: View {
     }
 }
 
-/// 详情页的状态提示（加载中 / 失败 / 空），与内容左对齐。
+/// 详情页的状态提示（加载中 / 失败 / 空）/ 与内容左对齐。
 struct DetailPageNotice: View {
     let notice: StateNotice
 
