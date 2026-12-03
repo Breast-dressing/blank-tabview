@@ -105,10 +105,9 @@ struct FanMedalDetailView: View {
                 FanMedalHero(
                     heroImage: model.profile.heroImage,
                     signature: model.profile.signature,
-                    artistName: model.artistName
+                    artistName: model.artistName,
+                    topInset: Self.topSafeInset
                 )
-                // 背景延伸：滚动区顶在安全区，系统把头图边缘镜像/模糊铺进状态栏与工具栏区域。
-                .backgroundExtensionEffect()
 
                 memberRow
                     .padding(.horizontal, 16)
@@ -118,12 +117,23 @@ struct FanMedalDetailView: View {
             }
             .padding(.bottom, 28)
         }
+        .ignoresSafeArea(edges: .top)
         .scrollIndicators(.hidden)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        // 导航栏透明：头图压在工具栏图层下面，栏里的返回键浮在图上方。
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+    }
+
+    /// 状态栏高度：内容整体上移到屏幕顶部后，头图顶部要让出的那一条。
+    private static var topSafeInset: CGFloat {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow }?
+            .safeAreaInsets.top ?? 0
     }
 
     private var memberRow: some View {
@@ -154,7 +164,7 @@ struct FanMedalDetailView: View {
 
     private var skinsDestination: ProfileDestination? {
         guard !model.medalId.isEmpty else { return nil }
-        return .skins(
+        return Destination.skins(
             memberId: model.memberId,
             medalId: model.medalId,
             medalName: model.medalName,
@@ -207,6 +217,8 @@ private struct FanMedalHero: View {
     let heroImage: String
     let signature: String
     let artistName: String
+    /// 状态栏那一条的高度：用镜像模糊把图延伸上去，图顶部正好对齐安全区。
+    let topInset: CGFloat
 
     @State private var composite: UIImage?
     @State private var signatureImage: UIImage?
@@ -215,6 +227,32 @@ private struct FanMedalHero: View {
     private static let aspect: CGFloat = 0.5
 
     var body: some View {
+        VStack(spacing: 0) {
+            statusBarExtension
+            artwork
+        }
+    }
+
+    /// 状态栏那一条：头图顶部的镜像 + 模糊，顶部对齐安全区的那部分由它铺满。
+    @ViewBuilder
+    private var statusBarExtension: some View {
+        if topInset > 0, let composite {
+            GeometryReader { proxy in
+                Image(uiImage: composite)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: proxy.size.width, height: proxy.size.width * 2)
+                    // 围着底边上下翻转：镜像块的底边就是头图的顶边，接缝连续。
+                    .scaleEffect(x: 1, y: -1, anchor: .bottom)
+                    .blur(radius: 18)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
+                    .clipped()
+            }
+            .frame(height: topInset)
+        }
+    }
+
+    private var artwork: some View {
         Color(uiColor: .secondarySystemGroupedBackground)
             .aspectRatio(Self.aspect, contentMode: .fit)
             .overlay {
