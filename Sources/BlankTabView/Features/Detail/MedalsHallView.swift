@@ -167,15 +167,8 @@ final class MedalsHallModel: ObservableObject {
 
     // MARK: - 勋章点击
 
-    func openTile(_ item: MedalItem, tabName: String, seriesName: String) -> ProfileDestination? {
-        if tabName.contains("乐迷") {
-            return .fanMedal(
-                memberId: memberId,
-                medalId: item.medalId,
-                medalName: item.name,
-                scheme: item.scheme
-            )
-        }
+    /// 非乐迷 tab 的勋章：弹窗看详情（乐迷 tab 直接走路由，见 `MedalItem.fanMedalRoute`）。
+    func openSheet(_ item: MedalItem, seriesName: String) {
         sheetSeries = seriesName
         sheetTarget = MedalSheetTarget(
             medalId: item.medalId,
@@ -186,7 +179,6 @@ final class MedalsHallModel: ObservableObject {
             number: MedalSheetTarget.numberText(of: item),
             cornerTitle: item.cornerTitle
         )
-        return nil
     }
 }
 
@@ -196,7 +188,6 @@ final class MedalsHallModel: ObservableObject {
 /// 乐迷 tab 按「系列详情页」的平铺样式（无标题 / 全部 / 箭头），其他 tab 保留系列卡样式。
 struct MedalsHallView: View {
     @StateObject private var model: MedalsHallModel
-    @State private var pendingPush: ProfileDestination?
     @Namespace private var zoomNS
 
     init(memberId: String, seedMember: Member? = nil) {
@@ -280,14 +271,6 @@ struct MedalsHallView: View {
                 zoomNamespace: zoomNS
             )
         }
-        .navigationDestination(isPresented: Binding(
-            get: { pendingPush != nil },
-            set: { if !$0 { pendingPush = nil } }
-        )) {
-            if let route = pendingPush {
-                pushDestination(route)
-            }
-        }
     }
 
     /// 加载中的占位（非乐迷 tab）：与真实卡完全同一套组件，只是数据为空。
@@ -307,16 +290,11 @@ struct MedalsHallView: View {
     private func skinModuleSection(_ module: MedalModule) -> some View {
         DetailTileGrid(
             tiles: Array(module.items.prefix(3)).map(DetailTile.init(medal:)),
-            zoomNamespace: zoomNS
-        ) { tile in
-            guard let item = module.items.first(where: { $0.medalId == tile.id }),
-                  let route = model.openTile(
-                    item,
-                    tabName: model.current?.tab.name ?? "乐迷",
-                    seriesName: module.moduleName
-                  ) else { return }
-            pendingPush = route
-        }
+            zoomNamespace: zoomNS,
+            destination: { tile in
+                module.items.first { $0.medalId == tile.id }?.fanMedalRoute(memberId: model.memberId)
+            }
+        ) { _ in }
         .padding(.horizontal, 16)
     }
 
@@ -325,36 +303,21 @@ struct MedalsHallView: View {
         SeriesSection(
             title: module.moduleName.isEmpty ? "模块 \(module.moduleId)" : module.moduleName,
             trailing: module.moduleId.isEmpty ? nil : "全部",
-            onTrailingTap: module.moduleId.isEmpty ? nil : {
-                pendingPush = .medalModule(
-                    memberId: model.memberId,
-                    moduleId: module.moduleId,
-                    moduleName: module.moduleName,
-                    tabName: tabName
-                )
-            },
+            trailingLink: module.moduleId.isEmpty ? nil : .medalModule(
+                memberId: model.memberId,
+                moduleId: module.moduleId,
+                moduleName: module.moduleName,
+                tabName: tabName
+            ),
             card: true
         ) {
             DetailTileGrid(
                 tiles: Array(module.items.prefix(3)).map(DetailTile.init(medal:)),
                 zoomNamespace: zoomNS
             ) { tile in
-                guard let item = module.items.first(where: { $0.medalId == tile.id }),
-                      let route = model.openTile(item, tabName: tabName, seriesName: module.moduleName) else { return }
-                pendingPush = route
+                guard let item = module.items.first(where: { $0.medalId == tile.id }) else { return }
+                model.openSheet(item, seriesName: module.moduleName)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func pushDestination(_ route: ProfileDestination) -> some View {
-        switch route {
-        case let .medalModule(memberId, moduleId, moduleName, tabName):
-            MedalModuleView(memberId: memberId, moduleId: moduleId, moduleName: moduleName, tabName: tabName)
-        case let .fanMedal(memberId, medalId, medalName, scheme):
-            FanMedalDetailView(memberId: memberId, medalId: medalId, medalName: medalName, scheme: scheme)
-        default:
-            EmptyView()
         }
     }
 }
