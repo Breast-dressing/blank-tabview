@@ -116,7 +116,7 @@ struct FanMedalDetailView: View {
         }
         .scrollIndicators(.hidden)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle(model.artistName.isEmpty ? "乐迷勋章" : model.artistName)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
     }
@@ -194,33 +194,29 @@ struct FanMedalDetailView: View {
 
 // MARK: - 顶部歌手头像
 
+/// 顶部：歌手头像 + 它沿 x 轴镜像后的下半截。
+/// 镜像块整块都走 `CIMaskedVariableBlur`，遮罩在拼接处为 0、往下渐变到满强度，
+/// 于是接缝处无缝、越往下越糊（Apple Music 艺人页那种延伸）。
 private struct FanMedalHero: View {
     let heroImage: String
     let signature: String
     let artistName: String
 
     @State private var photo: UIImage?
+    @State private var reflection: UIImage?
     @State private var signatureImage: UIImage?
 
+    private static let ratio: CGFloat = 700.0 / 513.0
+
     var body: some View {
-        Rectangle()
-            .fill(Color(uiColor: .secondarySystemGroupedBackground))
-            .aspectRatio(700.0 / 513.0, contentMode: .fit)
-            .overlay {
+        VStack(spacing: 0) {
+            tile {
                 if let photo {
                     Image(uiImage: photo)
                         .resizable()
                         .scaledToFill()
                 }
-            }
-            .overlay {
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.55)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
-            }
-            .overlay(alignment: .bottomLeading) {
+            } overlay: {
                 VStack(alignment: .leading, spacing: 8) {
                     if let signatureImage {
                         Image(uiImage: signatureImage)
@@ -240,14 +236,73 @@ private struct FanMedalHero: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            tile {
+                if let reflection {
+                    Image(uiImage: reflection)
+                        .resizable()
+                        .scaledToFill()
+                }
+            } overlay: {
+                EmptyView()
+            }
+        }
+        .task(id: heroImage) { await loadHero() }
+        .task(id: signature) {
+            signatureImage = await ImageFileStore.image(for: signature)
+        }
+    }
+
+    /// 固定成歌手头像的原始比例，两块严丝合缝地拼在一起。
+    private func tile<Content: View>(
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder overlay: () -> some View
+    ) -> some View {
+        Color(uiColor: .secondarySystemGroupedBackground)
+            .aspectRatio(Self.ratio, contentMode: .fit)
+            .overlay { content() }
+            .overlay(alignment: .bottomLeading) { overlay() }
             .clipped()
-            .task(id: heroImage) {
-                photo = await ImageFileStore.image(for: heroImage)
-            }
-            .task(id: signature) {
-                signatureImage = await ImageFileStore.image(for: signature)
-            }
+    }
+
+    private func loadHero() async {
+        guard let image = await ImageFileStore.image(for: heroImage) else { return }
+        photo = image
+        reflection = HeroReflection.blurredMirror(of: image)
+    }
+}
+
+/// 镜像 + 渐变模糊：镜像块整块作为模糊区，接缝清晰、往下逐渐变糊。
+private enum HeroReflection {
+    private static let context = CIContext()
+
+    static func blurredMirror(of image: UIImage, radiusScale: CGFloat = 0.05) -> UIImage? {
+        guard let cg = image.cgImage else { return nil }
+        let extent = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
+        let source = CIImage(cgImage: cg)
+
+        // 沿 x 轴镜像：水平翻转后再平移回原位置。
+        let mirrored = source
+            .transformed(by: CGAffineTransform(scaleX: -1, y: 1))
+            .transformed(by: CGAffineTransform(translationX: extent.width, y: 0))
+            .cropped(to: extent)
+
+        // 遮罩：上边（拼接处）黑 = 不模糊，底部白 = 模糊拉满。
+        guard let gradient = CIFilter(name: "CILinearGradient", parameters: [
+            "inputPoint0": CIVector(x: 0, y: extent.height),
+            "inputPoint1": CIVector(x: 0, y: 0),
+            "inputColor0": CIColor(red: 0, green: 0, blue: 0),
+            "inputColor1": CIColor(red: 1, green: 1, blue: 1)
+        ])?.outputImage?.cropped(to: extent) else { return nil }
+
+        guard let blur = CIFilter(name: "CIMaskedVariableBlur") else { return nil }
+        blur.setValue(mirrored, forKey: kCIInputImageKey)
+        blur.setValue(gradient, forKey: "inputMask")
+        blur.setValue(extent.width * radiusScale, forKey: kCIInputRadiusKey)
+
+        guard let output = blur.outputImage,
+              let rendered = context.createCGImage(output, from: extent) else { return nil }
+        return UIImage(cgImage: rendered)
     }
 }
