@@ -33,3 +33,10 @@ enum ProfileDestination: Hashable {
     case member(String)
     case memberList(Family)
 }
+
+extension MedalItem {
+    /// 乐迷 tab 里的勋章 → 它自己的详情页。
+    func fanMedalRoute(memberId: String) -> ProfileDestination {
+        .fanMedal(memberId: memberId, medalId: medalId, medalName: name, scheme: scheme)
+    }
+}
