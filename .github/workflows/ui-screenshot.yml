@@ -34,6 +34,7 @@ jobs:
             -destination "platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2" \
             -derivedDataPath build/DD CODE_SIGNING_ALLOWED=NO
 
+      # 每步单独截图；某一步失败时前面已拍到的仍会进产物与 release。
       - name: Screenshot each tab
         run: |
           set -euo pipefail
