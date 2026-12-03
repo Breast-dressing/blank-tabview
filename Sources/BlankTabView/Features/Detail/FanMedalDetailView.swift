@@ -164,7 +164,7 @@ struct FanMedalDetailView: View {
 
     private var skinsDestination: ProfileDestination? {
         guard !model.medalId.isEmpty else { return nil }
-        return Destination.skins(
+        return .skins(
             memberId: model.memberId,
             medalId: model.medalId,
             medalName: model.medalName,
