@@ -121,3 +121,5 @@ jobs:
             [ -f "$f" ] && gh release upload ui-shots "$f" --clobber
           done
           echo "published"
+
+# 备注：runner 偶发 "job was not acquired"；直接重跑即可。
