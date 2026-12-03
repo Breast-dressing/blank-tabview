@@ -29,35 +29,38 @@ struct FanMedalHero: View {
         Color.clear
             .aspectRatio(Self.aspect, contentMode: .fit)
             .overlay {
-                if let composite {
-                    Image(uiImage: composite)
-                        .resizable()
-                        .scaledToFill()
-                }
-            }
-            .overlay {
                 GeometryReader { proxy in
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let signatureImage {
-                            Image(uiImage: signatureImage)
-                                .renderingMode(.template)
+                    let width = proxy.size.width
+                    // 合成图是 1:2，容器只留「正方形 + 渐隐段」，所以按宽度定高、顶部对齐，多出来的部分裁掉。
+                    ZStack(alignment: .topLeading) {
+                        if let composite {
+                            Image(uiImage: composite)
                                 .resizable()
-                                .scaledToFit()
-                                .foregroundStyle(.white)
-                                .frame(height: 24, alignment: .leading)
+                                .frame(width: width, height: width * 2, alignment: .top)
                         }
-                        Text(artistName.isEmpty ? "乐迷勋章" : artistName)
-                            .font(.largeTitle)
-                            .fontWeight(.bold)
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.6)
-                            .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let signatureImage {
+                                Image(uiImage: signatureImage)
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .foregroundStyle(.white)
+                                    .frame(height: 24, alignment: .leading)
+                            }
+                            Text(artistName.isEmpty ? "乐迷勋章" : artistName)
+                                .font(.largeTitle)
+                                .fontWeight(.bold)
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.6)
+                                .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 16)
+                        // 名字贴在原图（上面那个方块）的左下角，也就是拼接处。
+                        .frame(width: width, height: width, alignment: .bottomLeading)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 16)
-                    // 名字贴在原图（上面那个方块）的左下角，也就是拼接处。
-                    .frame(width: proxy.size.width, height: proxy.size.width, alignment: .bottomLeading)
+                    .frame(width: width, height: proxy.size.height, alignment: .top)
                 }
             }
             .clipped()
