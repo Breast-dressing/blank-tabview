@@ -6,7 +6,8 @@ import UIKit
 /// 顶部：歌手头像（正方形）+ 它沿 y 轴镜像后拼在下方的一块。
 /// 两块先合成一张图（1:2），再整体走 `CIMaskedVariableBlur`：
 /// 遮罩从拼接处上方一点开始由黑转白，所以渐变模糊横跨拼接区域——
-/// 接缝处已经是轻微模糊，越往下越糊（Apple Music 艺人页那种延伸）。
+/// 接缝处已经是轻微模糊，越往下越糊；再往下一小段渐变到完全透明，
+/// 让镜像块自然融进页面底色（Apple Music 艺人页那种延伸）。
 struct FanMedalHero: View {
     let heroImage: String
     let signature: String
@@ -16,14 +17,14 @@ struct FanMedalHero: View {
     @State private var signatureImage: UIImage?
 
     /// 头像本身是 1:1，拼上镜像后整块是 1:2。
-    private static let aspect: CGFloat = 0.5
+    static let aspect: CGFloat = 0.5
 
     var body: some View {
         artwork
     }
 
     private var artwork: some View {
-        Color(uiColor: .secondarySystemGroupedBackground)
+        Color.clear
             .aspectRatio(Self.aspect, contentMode: .fit)
             .overlay {
                 if let composite {
@@ -70,14 +71,20 @@ struct FanMedalHero: View {
     }
 }
 
-/// 沿 y 轴镜像 + 跨拼接处的渐变模糊。
+/// 沿 y 轴镜像 + 跨拼接处的渐变模糊 + 镜像块渐隐。
 private enum HeroReflection {
     private static let context = CIContext()
 
     /// - Parameters:
     ///   - radiusScale: 模糊半径相对正方形边长的比例（镜像块底部拉满）。
     ///   - seamBand: 渐变起始线在拼接处**上方**多远的比例，让模糊过渡盖住接缝。
-    static func heroComposite(of image: UIImage, radiusScale: CGFloat = 0.05, seamBand: CGFloat = 0.18) -> UIImage? {
+    ///   - fadeScale: 镜像块从接缝往下一小段渐隐到透明的比例。
+    static func heroComposite(
+        of image: UIImage,
+        radiusScale: CGFloat = 0.05,
+        seamBand: CGFloat = 0.18,
+        fadeScale: CGFloat = 0.45
+    ) -> UIImage? {
         guard let cg = image.cgImage else { return nil }
         let full = CGRect(x: 0, y: 0, width: cg.width, height: cg.height)
 
@@ -114,8 +121,29 @@ private enum HeroReflection {
         blur.setValue(gradient, forKey: "inputMask")
         blur.setValue(side * radiusScale, forKey: kCIInputRadiusKey)
 
-        guard let output = blur.outputImage,
-              let rendered = context.createCGImage(output, from: extent) else { return nil }
+        guard let blurred = blur.outputImage else { return nil }
+
+        // 镜像块的渐隐：接缝处还是不透明的模糊，往下 fadeScale 之后就完全透明，
+        // 背景（页面底色）能透出来。
+        guard let alphaMask = CIFilter(name: "CILinearGradient", parameters: [
+            "inputPoint0": CIVector(x: 0, y: seamY),
+            "inputPoint1": CIVector(x: 0, y: seamY + side * fadeScale),
+            "inputColor0": CIColor(red: 1, green: 1, blue: 1),
+            "inputColor1": CIColor(red: 0, green: 0, blue: 0)
+        ])?.outputImage else { return nil }
+
+        guard let blend = CIFilter(name: "CIBlendWithMask") else { return nil }
+        blend.setValue(blurred, forKey: kCIInputImageKey)
+        blend.setValue(CIImage(color: .clear).cropped(to: extent), forKey: kCIInputBackgroundImageKey)
+        blend.setValue(alphaMask, forKey: kCIInputMaskImageKey)
+
+        guard let output = blend.outputImage,
+              let rendered = context.createCGImage(
+                output,
+                from: extent,
+                format: .RGBA8,
+                colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
+              ) else { return nil }
         return UIImage(cgImage: rendered)
     }
 }
