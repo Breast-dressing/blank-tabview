@@ -141,7 +141,7 @@ struct FanMedalDetailView: View {
             HStack(alignment: .top, spacing: 0) {
                 entry("周榜", model.metrics?.displayWeekRank ?? "--", rankDestination(monthly: false))
                 entry("月榜", model.metrics?.displayMonthRank ?? "--", rankDestination(monthly: true))
-                entry("乐迷皮肤", metrics?.displaySkinCount ?? "--", skinsDestination)
+                entry("乐迷皮肤", model.metrics?.displaySkinCount ?? "--", skinsDestination)
                 entry("已获得奖章", model.metrics?.medalDesc ?? "--", .medalHall(memberId: model.memberId))
             }
         }
