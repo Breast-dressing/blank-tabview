@@ -109,14 +109,14 @@ private enum HeroReflection {
             .transformed(by: CGAffineTransform(translationX: 0, y: side))
         let composite = top.composited(over: reflection).cropped(to: extent)
 
-        // 渐变段：合成图 1:2，接缝在上下一半的分界处（p = 0.5），往下 fadeScale 结束。
-        let fadeStart: CGFloat = 0.5
-        let fadeEnd = 0.5 + fadeScale / 2
-        let pixels = max(Int(extent.height), 2)
+        // 渐变段：接缝在 y = side，往下 fadeScale * side 结束（CI 坐标 y 向上）。
+        let seamY = side
+        let fadeEndY = seamY - side * fadeScale
 
+        // 平滑渐变（smoothstep 曲率，两端斜率为 0），接缝处不会有可见的分界线。
         guard
-            let alphaMask = verticalRamp(pixels: pixels, width: extent.width, from: fadeStart, to: fadeEnd, rising: false),
-            let blurMask = verticalRamp(pixels: pixels, width: extent.width, from: fadeStart, to: fadeEnd, rising: true)
+            let alphaMask = smoothRamp(from: seamY, color0: .white, to: fadeEndY, color1: .black, extent: extent),
+            let blurMask = smoothRamp(from: seamY, color0: .black, to: fadeEndY, color1: .white, extent: extent)
         else { return nil }
 
         // 第一步：渐变透明。接缝处仍不透明（斜率为 0），往下平滑淡出到完全透明。
@@ -142,45 +142,19 @@ private enum HeroReflection {
         return UIImage(cgImage: rendered)
     }
 
-    /// 竖直方向的平滑渐变遮罩（1 × pixels 的灰度图，横向拉满）。
-    /// - Parameters:
-    ///   - start/end: 渐变区间，0 是图顶、1 是图底。
-    ///   - rising: true = 0 → 1（给模糊用），false = 1 → 0（给透明用）。
-    private static func verticalRamp(
-        pixels: Int,
-        width: CGFloat,
-        from start: CGFloat,
-        to end: CGFloat,
-        rising: Bool
+    /// 竖直方向的平滑渐变（smoothstep 曲率）：起始点颜色、结束点颜色，两端斜率为 0。
+    private static func smoothRamp(
+        from y0: CGFloat,
+        color0: CIColor,
+        to y1: CGFloat,
+        color1: CIColor,
+        extent: CGRect
     ) -> CIImage? {
-        let space = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2) ?? CGColorSpaceCreateDeviceGray()
-        let span = max(end - start, 0.001)
-        var bytes = [UInt8](repeating: 0, count: pixels)
-        for row in 0..<pixels {
-            let p = (CGFloat(row) + 0.5) / CGFloat(pixels)
-            var t = (p - start) / span
-            t = min(max(t, 0), 1)
-            // smoothstep：两端斜率为 0，接缝处不会出现可见的分界线。
-            let eased = t * t * (3 - 2 * t)
-            let value = rising ? eased : 1 - eased
-            bytes[row] = UInt8((value * 255).rounded())
-        }
-        guard
-            let provider = CGDataProvider(data: Data(bytes) as CFData),
-            let mask = CGImage(
-                width: 1,
-                height: pixels,
-                bitsPerComponent: 8,
-                bitsPerPixel: 8,
-                bytesPerRow: 1,
-                space: space,
-                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
-                provider: provider,
-                decode: nil,
-                shouldInterpolate: true,
-                intent: .defaultIntent
-            )
-        else { return nil }
-        return CIImage(cgImage: mask).transformed(by: CGAffineTransform(scaleX: width, y: 1))
+        CIFilter(name: "CISmoothLinearGradient", parameters: [
+            "inputPoint0": CIVector(x: 0, y: y0),
+            "inputPoint1": CIVector(x: 0, y: y1),
+            "inputColor0": color0,
+            "inputColor1": color1
+        ])?.outputImage?.cropped(to: extent)
     }
 }
