@@ -11,6 +11,8 @@ struct FanMedalHero: View {
     let heroImage: String
     let signature: String
     let artistName: String
+    /// 分隔线下方的内容（成员信息），压在头图下缘淡淡的渐变上。
+    private let footer: AnyView
 
     @State private var composite: UIImage?
     @State private var signatureImage: UIImage?
@@ -19,6 +21,18 @@ struct FanMedalHero: View {
     static let fadeScale: CGFloat = 0.3
     /// 宽高比：正方形 + 渐变那一段。
     static let aspect: CGFloat = 1 / (1 + fadeScale)
+
+    init(
+        heroImage: String,
+        signature: String,
+        artistName: String,
+        @ViewBuilder footer: () -> some View
+    ) {
+        self.heroImage = heroImage
+        self.signature = signature
+        self.artistName = artistName
+        self.footer = AnyView(footer())
+    }
 
     var body: some View {
         artwork
@@ -37,7 +51,7 @@ struct FanMedalHero: View {
                                 .resizable()
                                 .frame(width: width, height: width * 2, alignment: .top)
                         }
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 10) {
                             if let signatureImage {
                                 Image(uiImage: signatureImage)
                                     .renderingMode(.template)
@@ -53,11 +67,17 @@ struct FanMedalHero: View {
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.6)
                                 .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                            Text("乐迷勋章")
+                                .font(.subheadline)
+                                .foregroundStyle(.white.opacity(0.85))
+                            Divider()
+                            footer
                         }
                         .padding(.horizontal, 18)
                         .padding(.bottom, 16)
-                        // 名字贴在原图（上面那个方块）的左下角，也就是拼接处。
-                        .frame(width: width, height: width, alignment: .bottomLeading)
+                        // 整块压在头图下缘：名字贴近拼接处，成员信息落在渐隐后的位置上。
+                        .frame(width: width, alignment: .leading)
+                        .frame(height: proxy.size.height, alignment: .bottom)
                     }
                     .frame(width: width, height: proxy.size.height, alignment: .top)
                 }
