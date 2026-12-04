@@ -60,16 +60,19 @@ struct FanMedalHero: View {
                                     .foregroundStyle(.white)
                                     .frame(height: 24, alignment: .leading)
                             }
-                            Text(artistName.isEmpty ? "乐迷勋章" : artistName)
-                                .font(.largeTitle)
-                                .fontWeight(.bold)
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.6)
-                                .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
-                            Text("乐迷勋章")
-                                .font(.subheadline)
-                                .foregroundStyle(.white.opacity(0.85))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(artistName.isEmpty ? "乐迷勋章" : artistName)
+                                    .font(.largeTitle)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(.white)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.6)
+                                    .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+                                // 紧贴艺人名字的下一行。
+                                Text("乐迷勋章")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
                             Divider()
                             footer
                         }
