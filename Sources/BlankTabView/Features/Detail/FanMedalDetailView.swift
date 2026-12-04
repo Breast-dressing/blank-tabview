@@ -168,22 +168,16 @@ struct FanMedalDetailView: View {
         return 1 + pull.stretch / height
     }
 
+    /// 成员信息：与「已获得奖章」页同一个 `MemberSectionHeader`（头像 / 两行 / 右侧 xxx 枚）。
+    /// 第一行换成成员名字，第二行是「艺人名字」的乐迷，右侧数字用本页的「已获得奖章」。
     private var memberRow: some View {
-        HStack(spacing: 12) {
-            AvatarCircle(urlString: model.member.pic, size: 46, showsRing: false)
-            VStack(alignment: .leading, spacing: 3) {
-                // 第一行：「艺人名字」的乐迷。
-                Text("\(model.artistName)的乐迷")
-                    .font(.system(size: 17, weight: .bold))
-                    .lineLimit(1)
-                // 第二行：成员自己的名字。
-                Text(model.member.title.isEmpty ? "未知成员" : model.member.title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
+        MemberSectionHeader(
+            title: model.member.title,
+            pic: model.member.pic,
+            subtitle: "\(model.artistName)的乐迷",
+            count: model.metrics?.medalDesc ?? "--",
+            unit: "枚"
+        )
     }
 
     private var entryCard: some View {
