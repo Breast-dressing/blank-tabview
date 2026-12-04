@@ -156,15 +156,15 @@ final class FamilyDetailModel: ObservableObject {
         chartPoints.first { $0.isCurrentWeek }?.date
     }
 
-    /// 柱状图横轴范围：首尾各留半天，免得柱子和标签被切。
+    /// 柱状图横轴范围：首尾各留一天，免得柱子和首尾标签被切。
     var chartDomain: ClosedRange<Date> {
         let calendar = Calendar.current
         guard let first = chartPoints.first?.date, let last = chartPoints.last?.date else {
             let now = Date()
             return now...(now.addingTimeInterval(86400))
         }
-        let start = calendar.date(byAdding: .hour, value: -13, to: first) ?? first
-        let end = calendar.date(byAdding: .hour, value: 13, to: last) ?? last
+        let start = calendar.date(byAdding: .day, value: -1, to: first) ?? first
+        let end = calendar.date(byAdding: .day, value: 1, to: last) ?? last
         return start...end
     }
 
