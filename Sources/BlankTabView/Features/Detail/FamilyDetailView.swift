@@ -145,12 +145,16 @@ final class FamilyDetailModel: ObservableObject {
     private static let demoLastWeekTotal: Double = 15800
 
     private static let demoMembers: [Member] = [
-        Member(itemId: "d1", title: "书欣的小尾巴", honor: "128460", medal: "V87", artistName: "虞书欣"),
-        Member(itemId: "d2", title: "柚子不加糖", honor: "96210", medal: "V72", artistName: "虞书欣"),
-        Member(itemId: "d3", title: "阿柚", honor: "73400", medal: "V65", artistName: "虞书欣"),
-        Member(itemId: "d4", title: "晚风", honor: "4820", medal: "V31", artistName: "虞书欣"),
-        Member(itemId: "d5", title: "半糖去冰", honor: "320", medal: "V12", artistName: "虞书欣")
+        demoMember("d1", "书欣的小尾巴", "V87", "128460"),
+        demoMember("d2", "柚子不加糖", "V72", "96210"),
+        demoMember("d3", "阿柚", "V65", "73400"),
+        demoMember("d4", "晚风", "V31", "4820"),
+        demoMember("d5", "半糖去冰", "V12", "320")
     ]
+
+    private static func demoMember(_ id: String, _ title: String, _ medal: String, _ honor: String) -> Member {
+        Member(itemId: id, title: title, medal: medal, honor: honor, artistName: "虞书欣")
+    }
 }
 
 // MARK: - View
