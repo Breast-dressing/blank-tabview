@@ -121,13 +121,14 @@ private enum HeroReflection {
         else { return nil }
 
         // 第一步：渐变模糊。先对完整的镜像图做模糊，模糊读到的都是图自己的颜色，不会掺进页面底色。
+        // 先把边缘像素向外钳制：否则模糊在左右两边会采样到图外（透明/白），边缘泛白。
         guard let blur = CIFilter(name: "CIMaskedVariableBlur") else { return nil }
-        blur.setValue(composite, forKey: kCIInputImageKey)
+        blur.setValue(composite.clampedToExtent(), forKey: kCIInputImageKey)
         blur.setValue(blurMask, forKey: "inputMask")
         blur.setValue(side * radiusScale, forKey: kCIInputRadiusKey)
 
         // 第二步：渐变透明。再把模糊结果沿平滑曲线淡出到完全透明。
-        guard let blurred = blur.outputImage,
+        guard let blurred = blur.outputImage?.cropped(to: extent),
               let fade = CIFilter(name: "CIBlendWithMask") else { return nil }
         fade.setValue(blurred, forKey: kCIInputImageKey)
         fade.setValue(CIImage(color: .clear).cropped(to: extent), forKey: kCIInputBackgroundImageKey)
