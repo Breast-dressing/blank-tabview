@@ -79,7 +79,7 @@ struct ProfilePage: View {
         case let .family(family):
             FamilyDetailView(family: family)
         case let .member(memberId):
-            MemberDetailView(memberId: memberId)
+            MemberDetailView(memberId: memberId, onPush: { path.append($0) })
         case let .memberList(family):
             MemberListView(family: family)
         }

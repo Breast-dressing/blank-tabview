@@ -9,6 +9,7 @@ final class MemberDetailModel: ObservableObject {
 
     @Published private(set) var metrics: MemberMetrics?
     @Published private(set) var groups: [HonorDayGroup] = []
+    @Published private(set) var families: [Family] = []
     @Published private(set) var loading = true
     @Published private(set) var error: String?
     @Published private(set) var member: Member
@@ -23,11 +24,13 @@ final class MemberDetailModel: ObservableObject {
         error = nil
         _ = await services.metrics.ensureMember(memberId)
         member = services.member(memberId)
+        refreshFamilies()
         do {
             let result = try await services.metrics.load(memberId, force: true)
             metrics = result
             member = result.member
             groups = services.honors.groupsOf(result.member.title)
+            refreshFamilies()
         } catch {
             metrics = nil
             groups = []
@@ -35,48 +38,80 @@ final class MemberDetailModel: ObservableObject {
         }
         loading = false
     }
+
+    /// 这个成员所属的家族：票据卡「家族」格用它（与「我的」页同一份数据源）。
+    private func refreshFamilies() {
+        let all = services.families.families
+        guard !all.isEmpty else {
+            families = []
+            return
+        }
+        if !member.familyId.isEmpty {
+            let matched = all.filter { $0.id == member.familyId }
+            if !matched.isEmpty {
+                families = matched
+                return
+            }
+        }
+        families = all.filter { family in
+            services.store.familyMembers(family.id).contains {
+                MemberId.matches($0.itemId, member.itemId)
+            }
+        }
+    }
+
+    /// 家族本周荣誉值：与「我的」页票据卡里那一行同口径。
+    func weekHonor(for family: Family) -> Double {
+        services.stats.weekHonor(family)
+    }
 }
 
 // MARK: - View
 
 struct MemberDetailView: View {
     @StateObject private var model: MemberDetailModel
+    /// 「我的」页注入的同一个导航栈：票据卡上的四项 / 家族点了往栈里压详情页。
+    private let onPush: ((ProfileDestination) -> Void)?
 
-    init(memberId: String) {
+    init(memberId: String, onPush: ((ProfileDestination) -> Void)? = nil) {
         _model = StateObject(wrappedValue: MemberDetailModel(memberId: memberId))
+        self.onPush = onPush
     }
 
     var body: some View {
         DetailScroll {
-            MemberHeaderBar(
-                name: model.member.title,
-                pic: model.member.pic,
-                subtitle: model.member.medalText
-            )
-
-            if model.loading {
-                StateNotice(title: "正在读取成员数据…", progress: true)
-            }
-
             if let metrics = model.metrics {
-                entryCard(metrics)
+                ticketCard(metrics)
+
                 ProfileDetailSection(
                     metrics: metrics,
                     honorGroups: model.groups,
                     dayLabels: DayLabels.recent7
                 )
+
                 Text("数据来源：QQ 音乐勋章馆")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
-            } else if !model.loading {
-                if let error = model.error {
-                    StateNotice(title: "成员数据加载失败", message: error, actionTitle: "重试") {
-                        Task { await model.load() }
+            } else {
+                // 加载中 / 失败：先露出成员本体的标题条，卡片等数据回来再出。
+                MemberHeaderBar(
+                    name: model.member.title,
+                    pic: model.member.pic,
+                    subtitle: model.member.medalText
+                )
+
+                if model.loading {
+                    StateNotice(title: "正在读取成员数据…", progress: true)
+                } else {
+                    if let error = model.error {
+                        StateNotice(title: "成员数据加载失败", message: error, actionTitle: "重试") {
+                            Task { await model.load() }
+                        }
                     }
-                }
-                if !model.member.artistName.isEmpty || !model.member.honor.isEmpty {
-                    summaryBase
+                    if !model.member.artistName.isEmpty || !model.member.honor.isEmpty {
+                        summaryBase
+                    }
                 }
             }
         }
@@ -85,50 +120,28 @@ struct MemberDetailView: View {
         .task { await model.load() }
     }
 
-    /// 与「我的」票据卡同一套入口规则，四个数据都可点进详情。
-    private func entryCard(_ metrics: MemberMetrics) -> some View {
-        InfoCard {
-            HStack(alignment: .top, spacing: 0) {
-                entry("周榜", metrics.displayWeekRank, MemberEntries.rank(metrics, monthly: false))
-                entry("月榜", metrics.displayMonthRank, MemberEntries.rank(metrics, monthly: true))
-                entry("乐迷皮肤", metrics.displaySkinCount, MemberEntries.skins(metrics))
-                entry("已获得奖章", metrics.medalDesc, MemberEntries.medals(metrics))
-            }
-        }
+    /// 成员信息：直接复用「我的」页那张票据卡（头像咬口 + 四项 + 家族格），不另写一套样式。
+    private func ticketCard(_ metrics: MemberMetrics) -> some View {
+        ProfileTicketCard(
+            metrics: metrics,
+            families: model.families,
+            weekHonor: { model.weekHonor(for: $0) },
+            onTapWeek: action(MemberEntries.rank(metrics, monthly: false)),
+            onTapMonth: action(MemberEntries.rank(metrics, monthly: true)),
+            onTapSkins: action(MemberEntries.skins(metrics)),
+            onTapMedals: action(MemberEntries.medals(metrics)),
+            onTapFamily: familyAction
+        )
     }
 
-    @ViewBuilder
-    private func entry(_ label: String, _ value: String, _ destination: ProfileDestination?) -> some View {
-        if let destination {
-            NavigationLink(value: destination) {
-                entryCell(label, value, enabled: true)
-            }
-            .buttonStyle(.plain)
-        } else {
-            entryCell(label, value, enabled: false)
-        }
+    private func action(_ destination: ProfileDestination?) -> (() -> Void)? {
+        guard let destination, let onPush else { return nil }
+        return { onPush(destination) }
     }
 
-    private func entryCell(_ label: String, _ value: String, enabled: Bool) -> some View {
-        VStack(spacing: 5) {
-            Text(value)
-                .font(.system(size: 18, weight: .bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            HStack(spacing: 2) {
-                Text(label)
-                    .font(.system(size: 11))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if enabled {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                }
-            }
-            .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
+    private var familyAction: ((Family) -> Void)? {
+        guard let onPush else { return nil }
+        return { family in onPush(.family(family)) }
     }
 
     private var summaryBase: some View {
