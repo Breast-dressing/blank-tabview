@@ -14,8 +14,7 @@ struct FamilyDayRecord: Identifiable, Hashable {
 /// 柱状图的一天（近 35 天）。
 struct FamilyDayPoint: Identifiable, Hashable {
     var index: Int
-    var dateKey: String
-    var axisLabel: String
+    var date: Date
     var total: Double
     var isCurrentWeek: Bool
     var id: Int { index }
@@ -125,13 +124,10 @@ final class FamilyDetailModel: ObservableObject {
             guard let date = calendar.date(byAdding: .day, value: offset - (values.count - 1), to: today) else {
                 continue
             }
-            let parts = calendar.dateComponents([.month, .day], from: date)
-            let label = offset == values.count - 1 ? "今天" : "\(parts.month ?? 0)/\(parts.day ?? 0)"
             points.append(
                 FamilyDayPoint(
                     index: offset,
-                    dateKey: Fmt.date(date),
-                    axisLabel: label,
+                    date: date,
                     total: values[offset],
                     isCurrentWeek: offset >= weekStart
                 )
@@ -140,17 +136,36 @@ final class FamilyDetailModel: ObservableObject {
         chartPoints = points
     }
 
-    /// 柱子太多，轴标签每 7 天一个。
-    var axisTicks: [Double] {
-        guard chartPoints.count > 1 else { return [] }
-        let last = chartPoints.count - 1
-        var ticks = Array(stride(from: 0, through: last, by: 7)).map(Double.init)
-        if ticks.last != Double(last) { ticks.append(Double(last)) }
-        return ticks
+    /// 柱子太多，轴标签每 7 天一个，最后一个固定是今天。
+    var axisDates: [Date] {
+        var dates = chartPoints.filter { $0.index % 7 == 0 }.map(\.date)
+        if let last = chartPoints.last?.date, dates.last != last { dates.append(last) }
+        return dates
     }
 
-    func axisLabel(_ index: Int) -> String {
-        chartPoints.first { $0.index == index }?.axisLabel ?? ""
+    /// 轴标签：今天 / 11/28
+    func axisLabel(for date: Date) -> String {
+        let calendar = Calendar.current
+        if let last = chartPoints.last, calendar.isDate(date, inSameDayAs: last.date) { return "今天" }
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        return "\(parts.month ?? 0)/\(parts.day ?? 0)"
+    }
+
+    /// 详情列表那一周的第一天。
+    var weekStartDate: Date? {
+        chartPoints.first { $0.isCurrentWeek }?.date
+    }
+
+    /// 柱状图横轴范围：首尾各留半天，免得柱子和标签被切。
+    var chartDomain: ClosedRange<Date> {
+        let calendar = Calendar.current
+        guard let first = chartPoints.first?.date, let last = chartPoints.last?.date else {
+            let now = Date()
+            return now...(now.addingTimeInterval(86400))
+        }
+        let start = calendar.date(byAdding: .hour, value: -13, to: first) ?? first
+        let end = calendar.date(byAdding: .hour, value: 13, to: last) ?? last
+        return start...end
     }
 
     /// 最近 7 天逐日明细，记录列表按新→旧展示。
@@ -391,14 +406,13 @@ struct FamilyHonorCard: View {
         max(model.chartPoints.map(\.total).max() ?? 0, 1)
     }
 
-    private var xDomain: ClosedRange<Double> {
-        -0.5...(Double(max(model.chartPoints.count - 1, 1)) + 0.5)
-    }
-
-    /// 详情列表那一周：最后 7 根柱子。
-    private var weekRange: ClosedRange<Double> {
-        let last = Double(max(model.chartPoints.count - 1, 1))
-        return (last - 6.5)...(last + 0.5)
+    /// 详情列表那一周的高亮带（首尾各外扩半天，盖住整根柱子）。
+    private var weekBand: (start: Date, end: Date) {
+        guard let start = model.weekStartDate, let last = model.chartPoints.last?.date else {
+            let now = Date()
+            return (now, now)
+        }
+        return (start.addingTimeInterval(-43200), last.addingTimeInterval(43200))
     }
 
     var body: some View {
@@ -464,8 +478,8 @@ struct FamilyHonorCard: View {
     private var honorChart: some View {
         Chart {
             RectangleMark(
-                xStart: .value("开始", weekRange.lowerBound),
-                xEnd: .value("结束", weekRange.upperBound),
+                xStart: .value("开始", weekBand.start),
+                xEnd: .value("结束", weekBand.end),
                 yStart: .value("底", 0),
                 yEnd: .value("顶", dayMax)
             )
@@ -479,9 +493,8 @@ struct FamilyHonorCard: View {
 
             ForEach(model.chartPoints) { point in
                 BarMark(
-                    x: .value("日", Double(point.index)),
-                    y: .value("荣誉", point.total),
-                    width: .ratio(0.62)
+                    x: .value("日", point.date, unit: .day),
+                    y: .value("荣誉", point.total)
                 )
                 .foregroundStyle(point.isCurrentWeek ? Color.orange : Color.orange.opacity(0.45))
                 .cornerRadius(1.5)
@@ -493,12 +506,12 @@ struct FamilyHonorCard: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
             }
         }
-        .chartXScale(domain: xDomain)
+        .chartXScale(domain: model.chartDomain)
         .chartXAxis {
-            AxisMarks(values: model.axisTicks) { value in
+            AxisMarks(values: model.axisDates) { value in
                 AxisValueLabel {
-                    if let index = value.as(Double.self) {
-                        Text(model.axisLabel(Int(index)))
+                    if let date = value.as(Date.self) {
+                        Text(model.axisLabel(for: date))
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }
