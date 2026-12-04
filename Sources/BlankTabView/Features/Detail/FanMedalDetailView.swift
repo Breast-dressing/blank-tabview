@@ -42,7 +42,12 @@ final class FanMedalModel: ObservableObject {
 
         if isDemo {
             profile = .demo
-            member = Member(itemId: memberId, title: "虞书欣的乐迷")
+            // 成员昵称（真实数据取 SSR 的 Basic.Nick），截图里才能和第一行的「XX的乐迷」区分开。
+            member = Member(
+                itemId: memberId,
+                title: "书欣的小尾巴",
+                pic: "https://y.gtimg.cn/music/photo_new/T001R300x300M0000031rIlo4Xka96_9.jpg"
+            )
             metrics = Self.demoMetrics(member: member)
             loading = false
             return
