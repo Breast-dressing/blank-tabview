@@ -113,13 +113,12 @@ struct FanMedalDetailView: View {
                     heroImage: model.profile.heroImage,
                     signature: model.profile.signature,
                     artistName: model.artistName
-                )
+                ) {
+                    memberRow
+                }
                 // 下拉时头图跟着放大并顶住屏幕顶部，页面底色不会从上面漏出来。
                 .scaleEffect(heroScale, anchor: .top)
                 .offset(y: -pull.stretch)
-
-                memberRow
-                    .padding(.horizontal, 16)
 
                 entryCard
                     .padding(.horizontal, 16)
