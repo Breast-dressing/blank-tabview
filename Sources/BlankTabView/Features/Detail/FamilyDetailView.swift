@@ -1,6 +1,15 @@
+import Charts
 import SwiftUI
 
 // MARK: - Model
+
+/// 家族每日荣誉值明细（图表下面那份记录列表用）。
+struct FamilyDayRecord: Identifiable, Hashable {
+    var dateKey: String
+    var label: String
+    var total: Double
+    var id: String { dateKey }
+}
 
 @MainActor
 final class FamilyDetailModel: ObservableObject {
@@ -14,6 +23,7 @@ final class FamilyDetailModel: ObservableObject {
     @Published private(set) var lastWeekTotal: Double = 0
     @Published private(set) var dayValues: [Double] = Array(repeating: 0, count: 7)
     @Published private(set) var hasHonorData = false
+    @Published private(set) var dayRecords: [FamilyDayRecord] = []
     @Published var expanded = false
 
     init(family: Family) {
@@ -24,7 +34,7 @@ final class FamilyDetailModel: ObservableObject {
     var currentFamily: Family {
         services.families.families.first { $0.id == family.id } ?? family
     }
-    
+
     /// 总荣誉：接口原文直出，不做任何处理。
     var honorText: String {
         let honor = currentFamily.honor
@@ -61,6 +71,30 @@ final class FamilyDetailModel: ObservableObject {
         weekTotal = values.suffix(7).reduce(0, +)
         dayValues = Array(values.suffix(7))
         hasHonorData = totals.hasData
+        buildDayRecords(Array(values.suffix(7)))
+    }
+
+    /// 最近 7 天逐日明细，记录列表按新→旧展示。
+    private func buildDayRecords(_ values: [Double]) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let records: [FamilyDayRecord] = values.enumerated().compactMap { offset, value in
+            guard let date = calendar.date(byAdding: .day, value: offset - (values.count - 1), to: today) else {
+                return nil
+            }
+            let key = Fmt.date(date)
+            return FamilyDayRecord(dateKey: key, label: Fmt.dayLabel(key), total: value)
+        }
+        dayRecords = records.reversed()
+    }
+
+    /// 图表上方那句结论，对照上 / 本周差值。
+    var honorSummary: String {
+        guard hasHonorData else { return "还没有导入荣誉记录。" }
+        let diff = weekTotal - lastWeekTotal
+        if diff > 0 { return "本周家族荣誉比上周多 \(Fmt.thousands(diff))。" }
+        if diff < 0 { return "本周家族荣誉比上周少 \(Fmt.thousands(-diff))。" }
+        return "本周家族荣誉与上周持平。"
     }
 
     var topMembers: [Member] { Array(members.prefix(5)) }
@@ -165,25 +199,7 @@ struct FamilyDetailView: View {
     }
 
     private var honorCard: some View {
-        InfoCard {
-            HStack {
-                Text("家族荣誉")
-                    .font(.system(size: 16, weight: .semibold))
-                Spacer()
-                Text("本周 \(Fmt.thousands(model.weekTotal))｜上周 \(Fmt.thousands(model.lastWeekTotal))")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-
-            if model.hasHonorData {
-                DailyBars(values: model.dayValues, labels: DayLabels.recent7)
-            } else {
-                Text("还没有导入荣誉记录，导入后这里会按天汇总。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
-            }
-        }
+        FamilyHonorCard(model: model)
     }
 
     private var membersCard: some View {
@@ -258,6 +274,167 @@ struct FamilyDetailView: View {
                 .font(.system(size: 12))
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
+            }
+        }
+    }
+}
+
+// MARK: - 家族荣誉卡
+
+/// 照 Health 步数卡那种结构：图标标题 + 结论句 + 分隔线 + 两个大数字 + 原生折线图 + 逐日明细。
+struct FamilyHonorCard: View {
+    @ObservedObject var model: FamilyDetailModel
+
+    private struct DayPoint: Identifiable {
+        let index: Int
+        let value: Double
+        var id: Int { index }
+    }
+
+    private var dayPoints: [DayPoint] {
+        model.dayValues.enumerated().map { DayPoint(index: $0.offset, value: $0.element) }
+    }
+
+    private var dayMax: Double {
+        max(model.dayValues.max() ?? 0, 1)
+    }
+
+    var body: some View {
+        InfoCard {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.orange)
+                    Text("家族荣誉")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.orange)
+                }
+
+                Text(model.honorSummary)
+                    .font(.system(size: 17, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+
+                Divider()
+                    .padding(.vertical, 14)
+
+                HStack(alignment: .top, spacing: 12) {
+                    heroStat(label: "本周", value: model.weekTotal, color: .orange)
+                    Spacer(minLength: 12)
+                    heroStat(label: "上周", value: model.lastWeekTotal, color: .secondary)
+                }
+
+                if model.hasHonorData {
+                    honorChart
+                    honorAxis
+                } else {
+                    Text("还没有导入荣誉记录，导入后这里会按天汇总。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 12)
+                }
+
+                Divider()
+                    .padding(.vertical, 12)
+
+                dayRecordList
+            }
+        }
+    }
+
+    private func heroStat(label: String, value: Double, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 7, height: 7)
+                Text(label)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(Fmt.thousands(value))
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundStyle(color)
+                Text("荣誉")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(color.opacity(0.85))
+            }
+        }
+    }
+
+    private var honorChart: some View {
+        Chart(dayPoints) { point in
+            AreaMark(
+                x: .value("日", point.index),
+                y: .value("荣誉值", point.value)
+            )
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [Color.orange.opacity(0.22), Color.orange.opacity(0.02)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+
+            LineMark(
+                x: .value("日", point.index),
+                y: .value("荣誉值", point.value)
+            )
+            .foregroundStyle(Color.orange)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .interpolationMethod(.monotone)
+
+            if point.index == dayPoints.count - 1 {
+                PointMark(
+                    x: .value("日", point.index),
+                    y: .value("荣誉值", point.value)
+                )
+                .foregroundStyle(Color.orange)
+                .symbolSize(36)
+            }
+        }
+        .chartYScale(domain: 0...dayMax)
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .frame(height: 140)
+        .padding(.top, 10)
+    }
+
+    private var honorAxis: some View {
+        VStack(spacing: 5) {
+            DashedRule()
+            HStack {
+                Text(DayLabels.recent7.first ?? "")
+                Spacer()
+                Text("今天")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var dayRecordList: some View {
+        if model.dayRecords.isEmpty {
+            Text("暂无荣誉值记录")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(model.dayRecords) { record in
+                    HStack {
+                        Text(record.label)
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer()
+                        Text("+\(Fmt.thousands(record.total))")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Color.orange)
+                            .monospacedDigit()
+                    }
+                    .padding(.vertical, 6)
+                }
             }
         }
     }
