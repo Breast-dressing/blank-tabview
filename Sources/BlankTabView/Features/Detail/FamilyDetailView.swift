@@ -41,9 +41,30 @@ final class FamilyDetailModel: ObservableObject {
         return honor.isEmpty ? "--" : honor
     }
 
+    /// 仅用于 CI 截图核对。
+    static let demoFamily = Family(
+        id: "demo-family",
+        name: "石榴裙",
+        sign: "每天多攒一点荣誉值",
+        honor: "1,284,600",
+        rank: "12",
+        pkWin: "98",
+        members: "36"
+    )
+
+    private var isDemo: Bool {
+        ProcessInfo.processInfo.arguments.contains("-demoFamily")
+    }
+
     func load() async {
         loading = true
         error = nil
+        if isDemo {
+            members = Self.demoMembers
+            reconcileHonor(Self.demoDayValues, hasData: true)
+            loading = false
+            return
+        }
         if FamilyRepository.hasHonor(currentFamily) == false {
             _ = await services.families.refreshStats(family)
         }
@@ -67,11 +88,20 @@ final class FamilyDetailModel: ObservableObject {
         let totals = services.stats.weekTotals(family, members: members, days: 14)
         let values = totals.values
         guard values.count == 14 else { return }
-        lastWeekTotal = values.prefix(7).reduce(0, +)
-        weekTotal = values.suffix(7).reduce(0, +)
-        dayValues = Array(values.suffix(7))
-        hasHonorData = totals.hasData
-        buildDayRecords(Array(values.suffix(7)))
+        reconcileHonor(Array(values.suffix(7)), hasData: totals.hasData, lastWeek: values.prefix(7))
+    }
+
+    /// 近 7 天 → 本周 / 上周 / 图表 / 明细一次性对齐。
+    private func reconcileHonor(_ last7: [Double], hasData: Bool, lastWeek: ArraySlice<Double>? = nil) {
+        if let lastWeek {
+            lastWeekTotal = lastWeek.reduce(0, +)
+        } else {
+            lastWeekTotal = Self.demoLastWeekTotal
+        }
+        weekTotal = last7.reduce(0, +)
+        dayValues = last7
+        hasHonorData = hasData
+        buildDayRecords(last7)
     }
 
     /// 最近 7 天逐日明细，记录列表按新→旧展示。
@@ -108,6 +138,19 @@ final class FamilyDetailModel: ObservableObject {
     }
 
     var belowCount: Int { members.filter { Fmt.parseNumber($0.honor) < 500 }.count }
+
+    // MARK: - 截图用数据
+
+    private static let demoDayValues: [Double] = [1260, 3480, 2150, 4620, 5180, 3860, 6140]
+    private static let demoLastWeekTotal: Double = 15800
+
+    private static let demoMembers: [Member] = [
+        Member(itemId: "d1", title: "书欣的小尾巴", honor: "128460", medal: "V87", artistName: "虞书欣"),
+        Member(itemId: "d2", title: "柚子不加糖", honor: "96210", medal: "V72", artistName: "虞书欣"),
+        Member(itemId: "d3", title: "阿柚", honor: "73400", medal: "V65", artistName: "虞书欣"),
+        Member(itemId: "d4", title: "晚风", honor: "4820", medal: "V31", artistName: "虞书欣"),
+        Member(itemId: "d5", title: "半糖去冰", honor: "320", medal: "V12", artistName: "虞书欣")
+    ]
 }
 
 // MARK: - View
