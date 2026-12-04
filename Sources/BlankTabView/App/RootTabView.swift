@@ -74,6 +74,12 @@ struct RootTabView: View {
                 )
             }
         }
+        // 仅用于 CI 截图核对：-demoFamily 时直接展示家族详情页。
+        .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoFamily"))) {
+            NavigationStack {
+                FamilyDetailView(family: FamilyDetailModel.demoFamily)
+            }
+        }
         // 仅用于 CI 截图核对：-demoRank 时直接展示周榜详情页。
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoRank"))) {
             NavigationStack {
