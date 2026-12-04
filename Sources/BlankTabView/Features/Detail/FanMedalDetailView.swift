@@ -153,9 +153,17 @@ struct FanMedalDetailView: View {
     private var memberRow: some View {
         HStack(spacing: 12) {
             AvatarCircle(urlString: model.member.pic, size: 46, showsRing: false)
-            Text(model.member.title.isEmpty ? "未知成员" : model.member.title)
-                .font(.system(size: 17, weight: .bold))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                // 第一行：「艺人名字」的乐迷。
+                Text("\(model.artistName)的乐迷")
+                    .font(.system(size: 17, weight: .bold))
+                    .lineLimit(1)
+                // 第二行：成员自己的名字。
+                Text(model.member.title.isEmpty ? "未知成员" : model.member.title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 0)
         }
     }
