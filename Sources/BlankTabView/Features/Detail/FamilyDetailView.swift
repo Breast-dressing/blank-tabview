@@ -453,15 +453,27 @@ struct FamilyHonorCard: View {
             .foregroundStyle(by: .value("周期", "上周"))
             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             .interpolationMethod(.monotone)
+
+            if point.index == model.chartPoints.count - 1 {
+                PointMark(
+                    x: .value("日", point.index),
+                    y: .value("本周荣誉", point.week)
+                )
+                .foregroundStyle(Color.orange)
+                .symbolSize(36)
+            }
         }
         .chartForegroundStyleScale(["本周": .orange, "上周": .gray])
         .chartLegend(position: .top, alignment: .leading, spacing: 8)
         .chartYScale(domain: 0...dayMax)
-        .chartYAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(values: [0]) { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+            }
+        }
         .chartXScale(domain: xDomain)
         .chartXAxis {
             AxisMarks(values: [0, max(model.chartPoints.count - 1, 0)]) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
                 AxisValueLabel {
                     if let index = value.as(Int.self) {
                         Text(axisLabel(index))
