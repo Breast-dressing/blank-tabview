@@ -156,15 +156,15 @@ final class FamilyDetailModel: ObservableObject {
         chartPoints.first { $0.isCurrentWeek }?.date
     }
 
-    /// 柱状图横轴范围：首尾各留一天，免得柱子和首尾标签被切。
+    /// 柱子按整天分箱（左边界对齐），横轴左右各留半天多，柱子和首尾标签才不被切。
     var chartDomain: ClosedRange<Date> {
         let calendar = Calendar.current
         guard let first = chartPoints.first?.date, let last = chartPoints.last?.date else {
             let now = Date()
             return now...(now.addingTimeInterval(86400))
         }
-        let start = calendar.date(byAdding: .day, value: -1, to: first) ?? first
-        let end = calendar.date(byAdding: .day, value: 1, to: last) ?? last
+        let start = calendar.date(byAdding: .hour, value: -14, to: first) ?? first
+        let end = calendar.date(byAdding: .hour, value: 38, to: last) ?? last
         return start...end
     }
 
@@ -406,13 +406,15 @@ struct FamilyHonorCard: View {
         max(model.chartPoints.map(\.total).max() ?? 0, 1)
     }
 
-    /// 详情列表那一周的高亮带（首尾各外扩半天，盖住整根柱子）。
+    /// 详情列表那一周的高亮带：对齐最后 7 个整天。
     private var weekBand: (start: Date, end: Date) {
+        let calendar = Calendar.current
         guard let start = model.weekStartDate, let last = model.chartPoints.last?.date else {
             let now = Date()
             return (now, now)
         }
-        return (start.addingTimeInterval(-43200), last.addingTimeInterval(43200))
+        let day = calendar.date(byAdding: .day, value: 1, to: last) ?? last
+        return (start, day)
     }
 
     var body: some View {
