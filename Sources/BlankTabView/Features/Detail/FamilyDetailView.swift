@@ -11,6 +11,15 @@ struct FamilyDayRecord: Identifiable, Hashable {
     var id: String { dateKey }
 }
 
+/// 折线图的一天：本周 / 上周两条 series 共用一条日期轴。
+struct FamilyDayPoint: Identifiable, Hashable {
+    var index: Int
+    var axisLabel: String
+    var week: Double
+    var lastWeek: Double
+    var id: Int { index }
+}
+
 @MainActor
 final class FamilyDetailModel: ObservableObject {
     private let services = AppServices.shared
@@ -21,9 +30,11 @@ final class FamilyDetailModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var weekTotal: Double = 0
     @Published private(set) var lastWeekTotal: Double = 0
-    @Published private(set) var dayValues: [Double] = Array(repeating: 0, count: 7)
-    @Published private(set) var hasHonorData = false
+    @Published private(set) var weekValues: [Double] = Array(repeating: 0, count: 7)
+    @Published private(set) var lastWeekValues: [Double] = Array(repeating: 0, count: 7)
     @Published private(set) var dayRecords: [FamilyDayRecord] = []
+    @Published private(set) var chartPoints: [FamilyDayPoint] = []
+    @Published private(set) var hasHonorData = false
     @Published var expanded = false
 
     init(family: Family) {
@@ -61,7 +72,7 @@ final class FamilyDetailModel: ObservableObject {
         error = nil
         if isDemo {
             members = Self.demoMembers
-            reconcileHonor(Self.demoDayValues, hasData: true)
+            reconcileHonor(Self.demoWeekValues, hasData: true, lastWeek: Self.demoLastWeekValues)
             loading = false
             return
         }
@@ -88,34 +99,45 @@ final class FamilyDetailModel: ObservableObject {
         let totals = services.stats.weekTotals(family, members: members, days: 14)
         let values = totals.values
         guard values.count == 14 else { return }
-        reconcileHonor(Array(values.suffix(7)), hasData: totals.hasData, lastWeek: values.prefix(7))
+        reconcileHonor(Array(values.suffix(7)), hasData: totals.hasData, lastWeek: Array(values.prefix(7)))
     }
 
     /// 近 7 天 → 本周 / 上周 / 图表 / 明细一次性对齐。
-    private func reconcileHonor(_ last7: [Double], hasData: Bool, lastWeek: ArraySlice<Double>? = nil) {
-        if let lastWeek {
-            lastWeekTotal = lastWeek.reduce(0, +)
-        } else {
-            lastWeekTotal = Self.demoLastWeekTotal
-        }
+    private func reconcileHonor(_ last7: [Double], hasData: Bool, lastWeek: [Double]? = nil) {
+        lastWeekValues = lastWeek ?? Array(repeating: 0, count: last7.count)
+        lastWeekTotal = lastWeekValues.reduce(0, +)
         weekTotal = last7.reduce(0, +)
-        dayValues = last7
+        weekValues = last7
         hasHonorData = hasData
         buildDayRecords(last7)
     }
 
-    /// 最近 7 天逐日明细，记录列表按新→旧展示。
+    /// 最近 7 天逐日明细，记录列表按新→旧展示；折线图按旧→新。
     private func buildDayRecords(_ values: [Double]) {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        let records: [FamilyDayRecord] = values.enumerated().compactMap { offset, value in
+        let axisLabels = DayLabels.recent7
+        var records: [FamilyDayRecord] = []
+        var points: [FamilyDayPoint] = []
+        for offset in 0..<values.count {
             guard let date = calendar.date(byAdding: .day, value: offset - (values.count - 1), to: today) else {
-                return nil
+                continue
             }
             let key = Fmt.date(date)
-            return FamilyDayRecord(dateKey: key, label: Fmt.dayLabel(key), total: value)
+            records.append(FamilyDayRecord(dateKey: key, label: Fmt.dayLabel(key), total: values[offset]))
+            let isLast = offset == values.count - 1
+            let axisLabel = isLast ? "今天" : (offset < axisLabels.count ? axisLabels[offset] : "")
+            points.append(
+                FamilyDayPoint(
+                    index: offset,
+                    axisLabel: axisLabel,
+                    week: values[offset],
+                    lastWeek: offset < lastWeekValues.count ? lastWeekValues[offset] : 0
+                )
+            )
         }
         dayRecords = records.reversed()
+        chartPoints = points
     }
 
     /// 图表上方那句结论，对照上 / 本周差值。
@@ -141,8 +163,8 @@ final class FamilyDetailModel: ObservableObject {
 
     // MARK: - 截图用数据
 
-    private static let demoDayValues: [Double] = [1260, 3480, 2150, 4620, 5180, 3860, 6140]
-    private static let demoLastWeekTotal: Double = 15800
+    private static let demoWeekValues: [Double] = [1260, 3480, 2150, 4620, 5180, 3860, 6140]
+    private static let demoLastWeekValues: [Double] = [1800, 2200, 1600, 2400, 2600, 2100, 3100]
 
     private static let demoMembers: [Member] = [
         demoMember("d1", "书欣的小尾巴", "V87", "128460"),
@@ -332,18 +354,13 @@ struct FamilyDetailView: View {
 struct FamilyHonorCard: View {
     @ObservedObject var model: FamilyDetailModel
 
-    private struct DayPoint: Identifiable {
-        let index: Int
-        let value: Double
-        var id: Int { index }
-    }
-
-    private var dayPoints: [DayPoint] {
-        model.dayValues.enumerated().map { DayPoint(index: $0.offset, value: $0.element) }
-    }
-
     private var dayMax: Double {
-        max(model.dayValues.max() ?? 0, 1)
+        max(model.weekValues.max() ?? 0, model.lastWeekValues.max() ?? 0, 1)
+    }
+
+    private var xDomain: ClosedRange<Double> {
+        let last = Double(max(model.chartPoints.count - 1, 1))
+        return -0.45...(last + 0.45)
     }
 
     var body: some View {
@@ -374,7 +391,6 @@ struct FamilyHonorCard: View {
 
                 if model.hasHonorData {
                     honorChart
-                    honorAxis
                 } else {
                     Text("还没有导入荣誉记录，导入后这里会按天汇总。")
                         .font(.system(size: 12))
@@ -392,14 +408,9 @@ struct FamilyHonorCard: View {
 
     private func heroStat(label: String, value: Double, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 7, height: 7)
-                Text(label)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-            }
+            Text(label)
+                .font(.system(size: 13))
+                .foregroundStyle(color)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(Fmt.thousands(value))
                     .font(.system(size: 32, weight: .bold))
@@ -411,11 +422,12 @@ struct FamilyHonorCard: View {
         }
     }
 
+    /// 折线、面积、坐标轴、图例全部交给 Swift Charts，不再自绘基线与日期。
     private var honorChart: some View {
-        Chart(dayPoints) { point in
+        Chart(model.chartPoints) { point in
             AreaMark(
                 x: .value("日", point.index),
-                y: .value("荣誉值", point.value)
+                y: .value("本周荣誉", point.week)
             )
             .foregroundStyle(
                 LinearGradient(
@@ -424,42 +436,47 @@ struct FamilyHonorCard: View {
                     endPoint: .bottom
                 )
             )
+            .interpolationMethod(.monotone)
 
             LineMark(
                 x: .value("日", point.index),
-                y: .value("荣誉值", point.value)
+                y: .value("本周荣誉", point.week)
             )
-            .foregroundStyle(Color.orange)
+            .foregroundStyle(by: .value("周期", "本周"))
             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             .interpolationMethod(.monotone)
 
-            if point.index == dayPoints.count - 1 {
-                PointMark(
-                    x: .value("日", point.index),
-                    y: .value("荣誉值", point.value)
-                )
-                .foregroundStyle(Color.orange)
-                .symbolSize(36)
+            LineMark(
+                x: .value("日", point.index),
+                y: .value("上周荣誉", point.lastWeek)
+            )
+            .foregroundStyle(by: .value("周期", "上周"))
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .interpolationMethod(.monotone)
+        }
+        .chartForegroundStyleScale(["本周": .orange, "上周": .gray])
+        .chartLegend(position: .top, alignment: .leading, spacing: 8)
+        .chartYScale(domain: 0...dayMax)
+        .chartYAxis(.hidden)
+        .chartXScale(domain: xDomain)
+        .chartXAxis {
+            AxisMarks(values: [0, max(model.chartPoints.count - 1, 0)]) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                AxisValueLabel {
+                    if let index = value.as(Int.self) {
+                        Text(axisLabel(index))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
-        .chartYScale(domain: 0...dayMax)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .frame(height: 140)
-        .padding(.top, 10)
+        .frame(height: 150)
+        .padding(.top, 8)
     }
 
-    private var honorAxis: some View {
-        VStack(spacing: 5) {
-            DashedRule()
-            HStack {
-                Text(DayLabels.recent7.first ?? "")
-                Spacer()
-                Text("今天")
-            }
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
-        }
+    private func axisLabel(_ index: Int) -> String {
+        model.chartPoints.first { $0.index == index }?.axisLabel ?? ""
     }
 
     @ViewBuilder
