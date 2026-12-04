@@ -69,6 +69,16 @@ final class FanMedalModel: ObservableObject {
         metrics.monthRank = 8
         metrics.skinCount = 9
         metrics.medalDesc = "24"
+        // 对应艺人的乐迷值（真实数据来自勋章详情接口的 FanMedalDetail）。
+        metrics.fan = FanMedal(
+            name: "乐迷值",
+            levelText: "V87",
+            alias: "传奇乐迷",
+            rankTitle: "乐迷榜",
+            rankDesc: "第 12 名",
+            current: 50546,
+            upper: 60000
+        )
         return metrics
     }
 }
@@ -127,6 +137,9 @@ struct FanMedalDetailView: View {
 
                 entryCard
                     .padding(.horizontal, 16)
+
+                fanValueCard
+                    .padding(.horizontal, 16)
             }
             .padding(.bottom, 28)
         }
@@ -180,6 +193,32 @@ struct FanMedalDetailView: View {
                 entry("月榜", model.metrics?.displayMonthRank ?? "--", rankDestination(monthly: true))
                 entry("乐迷皮肤", model.metrics?.displaySkinCount ?? "--", skinsDestination)
                 entry("已获得奖章", model.metrics?.medalDesc ?? "--", .medalHall(memberId: model.memberId))
+            }
+        }
+    }
+
+    /// 对应艺人的乐迷值：与成员详情页同一份数据（MemberMetrics.fan）。
+    @ViewBuilder
+    private var fanValueCard: some View {
+        if let fan = model.metrics?.fan, fan.hasProgress {
+            InfoCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(fan.name.isEmpty ? "乐迷值" : fan.name)
+                            .font(.system(size: 15, weight: .semibold))
+                        Spacer()
+                        Text("\(Fmt.thousands(fan.current))/\(Fmt.thousands(fan.upper))")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    ProgressView(value: fan.percent)
+                        .tint(Color.accentColor)
+                    if !fan.rankTitle.isEmpty {
+                        Text(fan.rankDesc.isEmpty ? fan.rankTitle : "\(fan.rankTitle)·\(fan.rankDesc)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }
