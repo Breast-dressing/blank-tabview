@@ -14,7 +14,6 @@ struct FamilyDetailView: View {
     var body: some View {
         DetailScroll {
             FamilyHonorSection(model: model)
-            FamilyHonorRecordsCard(model: model)
             membersCard
             if model.belowCount > 0 { belowCard }
 
@@ -110,7 +109,7 @@ struct FamilyDetailView: View {
 
 // MARK: - 荣誉值贡献（页面内直接铺开）
 
-/// 家族名 + 三个数字 + 展示时间 + 圆点图表，不套卡片。
+/// 家族名 + 本日荣誉值 + 展示时间 + 圆点图表 + 三张统计卡，不套卡片。
 struct FamilyHonorSection: View {
     @ObservedObject var model: FamilyDetailModel
     @State private var editingRange = false
@@ -119,6 +118,7 @@ struct FamilyHonorSection: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             honorChart
+            statCards
         }
         .sheet(isPresented: $editingRange) {
             rangeEditor
@@ -133,8 +133,6 @@ struct FamilyHonorSection: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 HStack(alignment: .top, spacing: 10) {
-                    headerStat("总荣誉值", model.honorText)
-                    headerStat("PK胜场", model.currentFamily.pkWin)
                     headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
                 }
             }
@@ -167,6 +165,32 @@ struct FamilyHonorSection: View {
                 .minimumScaleFactor(0.7)
         }
         .layoutPriority(1)
+    }
+
+    /// 图表下方并排的三张统计卡。
+    private var statCards: some View {
+        HStack(spacing: 10) {
+            statCard("总荣誉值", model.honorText)
+            statCard("PK胜场", model.currentFamily.pkWin)
+            statCard("周排名", Fmt.rank(model.currentFamily.rank))
+        }
+    }
+
+    private func statCard(_ label: String, _ value: String) -> some View {
+        InfoCard(padding: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text(value)
+                    .font(.system(size: 16, weight: .semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     /// 点击展示时间后弹出：系统 DatePicker 选起止日期。
@@ -235,9 +259,11 @@ struct FamilyHonorSection: View {
         .chartYAxis(.hidden)
         .chartXScale(domain: model.chartDomain)
         .chartXAxis {
-            AxisMarks(values: model.axisDates) { value in
+            AxisMarks(values: model.chartPoints.map(\.date)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(Color(uiColor: .systemGray5))
+            }
+            AxisMarks(values: model.axisDates) { value in
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
                         Text(model.axisLabel(for: date))
@@ -248,37 +274,6 @@ struct FamilyHonorSection: View {
             }
         }
         .frame(height: 170)
-    }
-}
-
-// MARK: - 逐日明细卡
-
-struct FamilyHonorRecordsCard: View {
-    @ObservedObject var model: FamilyDetailModel
-
-    var body: some View {
-        InfoCard {
-            if model.dayRecords.isEmpty {
-                Text("暂无荣誉值记录")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(model.dayRecords) { record in
-                        HStack {
-                            Text(record.label)
-                                .font(.system(size: 13, weight: .medium))
-                            Spacer()
-                            Text("+\(Fmt.thousands(record.total))")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(Color.orange)
-                                .monospacedDigit()
-                        }
-                        .padding(.vertical, 6)
-                    }
-                }
-            }
-        }
     }
 }
 
