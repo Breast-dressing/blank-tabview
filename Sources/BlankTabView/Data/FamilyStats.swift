@@ -35,4 +35,11 @@ final class FamilyStatsService: @unchecked Sendable {
         }
         return honors.familyDailyPaidTotals(names, days: days)
     }
+
+    /// 近 `count` 个时间单位的荣誉桶（日 / 周 / 月 / 年），供图表切换范围用。
+    func buckets(_ family: Family, members: [Member], unit: Calendar.Component, count: Int) -> [HonorBucketValue] {
+        let names = members.map(\.title).filter { !$0.isEmpty }
+        guard !names.isEmpty else { return [] }
+        return honors.familyBuckets(names, unit: unit, count: count)
+    }
 }
