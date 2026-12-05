@@ -2,246 +2,6 @@ import Charts
 import SwiftUI
 import UIKit
 
-// MARK: - Model
-
-/// 家族每日荣誉值明细（图表下面那份记录列表用）。
-struct FamilyDayRecord: Identifiable, Hashable {
-    var dateKey: String
-    var label: String
-    var total: Double
-    var id: String { dateKey }
-}
-
-/// 图表上的一天（近 7 天）：实心圆取 `total`，空心圆取 `paid`。
-struct FamilyDayPoint: Identifiable, Hashable {
-    var index: Int
-    var date: Date
-    var total: Double
-    var paid: Double
-    var id: Int { index }
-
-    /// 标签落在当天正中（点按整天分箱）。
-    var midDate: Date { date.addingTimeInterval(43200) }
-}
-
-/// 图表上的标准值横线，`from`/`to` 是近 7 天的下标区间（0 最早、6 今天）。
-struct FamilyHonorStandard: Identifiable, Hashable {
-    var value: Double
-    var from: Int
-    var to: Int
-    var id: String { "\(value)-\(from)-\(to)" }
-}
-
-@MainActor
-final class FamilyDetailModel: ObservableObject {
-    private let services = AppServices.shared
-    let family: Family
-
-    @Published private(set) var members: [Member] = []
-    @Published private(set) var loading = true
-    @Published private(set) var error: String?
-    @Published private(set) var weekTotal: Double = 0
-    @Published private(set) var dayRecords: [FamilyDayRecord] = []
-    @Published private(set) var chartPoints: [FamilyDayPoint] = []
-    @Published private(set) var hasHonorData = false
-    @Published var expanded = false
-
-    /// 图表里的标准值线，空数组则不画。
-    @Published var standards: [FamilyHonorStandard] = []
-
-    init(family: Family) {
-        self.family = family
-    }
-
-    /// 最新家族数据（总荣誉缺失时会重新拉一次详情）。
-    var currentFamily: Family {
-        services.families.families.first { $0.id == family.id } ?? family
-    }
-
-    /// 总荣誉：接口原文直出，不做任何处理。
-    var honorText: String {
-        let honor = currentFamily.honor
-        return honor.isEmpty ? "--" : honor
-    }
-
-    /// 仅用于 CI 截图核对。
-    static let demoFamily = Family(
-        id: "demo-family",
-        name: "石榴裙",
-        sign: "每天多攒一点荣誉值",
-        honor: "1,284,600",
-        rank: "12",
-        pkWin: "98",
-        members: "36"
-    )
-
-    private var isDemo: Bool {
-        ProcessInfo.processInfo.arguments.contains("-demoFamily")
-    }
-
-    func load() async {
-        loading = true
-        error = nil
-        if isDemo {
-            members = Self.demoMembers
-            standards = Self.demoStandards
-            reconcileHonor(Self.demoWeekValues, paid: Self.demoPaidValues, hasData: true)
-            loading = false
-            return
-        }
-        if FamilyRepository.hasHonor(currentFamily) == false {
-            _ = await services.families.refreshStats(family)
-        }
-        let serviceRef = services
-        let familyRef = family
-        do {
-            let list = try await AsyncTimeout.run(seconds: 30) {
-                try await serviceRef.families.loadMembers(familyRef, force: true)
-            }
-            members = list
-        } catch {
-            let cached = services.store.familyMembers(family.id)
-            members = cached
-            self.error = cached.isEmpty ? error.localizedDescription : nil
-        }
-        computeHonor()
-        loading = false
-    }
-
-    /// 图表只画最近 7 天。
-    static let historyDays = 7
-
-    func computeHonor() {
-        let totals = services.stats.weekTotals(family, members: members, days: Self.historyDays)
-        let paid = services.stats.weekPaidTotals(family, members: members, days: Self.historyDays)
-        guard totals.values.count == Self.historyDays else { return }
-        reconcileHonor(totals.values, paid: paid.values, hasData: totals.hasData)
-    }
-
-    /// 近 7 天 → 本周合计 / 图表 / 明细一次性对齐。
-    private func reconcileHonor(_ values: [Double], paid: [Double], hasData: Bool) {
-        weekTotal = values.reduce(0, +)
-        hasHonorData = hasData
-        buildChart(values, paid: paid)
-        buildDayRecords(values)
-    }
-
-    /// 近 7 天逐日数据点。
-    private func buildChart(_ values: [Double], paid: [Double]) {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        var points: [FamilyDayPoint] = []
-        for offset in 0..<values.count {
-            guard let date = calendar.date(byAdding: .day, value: offset - (values.count - 1), to: today) else {
-                continue
-            }
-            points.append(
-                FamilyDayPoint(
-                    index: offset,
-                    date: date,
-                    total: values[offset],
-                    paid: offset < paid.count ? paid[offset] : 0
-                )
-            )
-        }
-        chartPoints = points
-    }
-
-    /// 本日荣誉值：最后一天。
-    var todayTotal: Double {
-        chartPoints.last?.total ?? 0
-    }
-
-    /// 每天一个轴标签，取当天中午。
-    var axisDates: [Date] {
-        chartPoints.map(\.midDate)
-    }
-
-    /// 轴标签：今天 / 11/28
-    func axisLabel(for date: Date) -> String {
-        let calendar = Calendar.current
-        if let last = chartPoints.last, calendar.isDate(date, inSameDayAs: last.date) { return "今天" }
-        let parts = calendar.dateComponents([.month, .day], from: date)
-        return "\(parts.month ?? 0)/\(parts.day ?? 0)"
-    }
-
-    /// 点按整天分箱，横轴左右各留半天，首尾标签才不被切。
-    var chartDomain: ClosedRange<Date> {
-        let calendar = Calendar.current
-        guard let first = chartPoints.first?.midDate, let last = chartPoints.last?.midDate else {
-            let now = Date()
-            return now...(now.addingTimeInterval(86400))
-        }
-        let start = calendar.date(byAdding: .hour, value: -12, to: first) ?? first
-        let end = calendar.date(byAdding: .hour, value: 12, to: last) ?? last
-        return start...end
-    }
-
-    /// 标准值线起点（`from` 那天的 0 点）。
-    func standardStart(_ standard: FamilyHonorStandard) -> Date {
-        let index = max(standard.from, 0)
-        guard index < chartPoints.count else { return chartDomain.lowerBound }
-        return chartPoints[index].date
-    }
-
-    /// 标准值线终点（`to` 那天的 24 点）。
-    func standardEnd(_ standard: FamilyHonorStandard) -> Date {
-        let index = min(standard.to, chartPoints.count - 1)
-        guard index >= 0, index < chartPoints.count else { return chartDomain.upperBound }
-        return chartPoints[index].date.addingTimeInterval(86400)
-    }
-
-    /// 最近 7 天逐日明细，记录列表按新→旧展示。
-    private func buildDayRecords(_ values: [Double]) {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        var records: [FamilyDayRecord] = []
-        for offset in 0..<values.count {
-            guard let date = calendar.date(byAdding: .day, value: offset - (values.count - 1), to: today) else {
-                continue
-            }
-            let key = Fmt.date(date)
-            records.append(FamilyDayRecord(dateKey: key, label: Fmt.dayLabel(key), total: values[offset]))
-        }
-        dayRecords = records.reversed()
-    }
-
-    var topMembers: [Member] { Array(members.prefix(5)) }
-
-    /// 不达标：荣誉值 < 500，按荣誉升序。
-    var belowThreshold: [Member] {
-        let list = members
-            .filter { Fmt.parseNumber($0.honor) < 500 }
-            .sorted { Fmt.parseNumber($0.honor) < Fmt.parseNumber($1.honor) }
-        return expanded ? list : Array(list.prefix(3))
-    }
-
-    var belowCount: Int { members.filter { Fmt.parseNumber($0.honor) < 500 }.count }
-
-    // MARK: - 截图用数据
-
-    private static let demoWeekValues: [Double] = [1260, 3480, 2150, 4620, 5180, 3860, 6140]
-
-    private static let demoPaidValues: [Double] = [320, 1280, 460, 1520, 2380, 940, 2960]
-
-    private static let demoStandards: [FamilyHonorStandard] = [
-        FamilyHonorStandard(value: 2500, from: 0, to: 3),
-        FamilyHonorStandard(value: 4500, from: 4, to: 6)
-    ]
-
-    private static let demoMembers: [Member] = [
-        demoMember("d1", "书欣的小尾巴", "V87", "128460"),
-        demoMember("d2", "柚子不加糖", "V72", "96210"),
-        demoMember("d3", "阿柚", "V65", "73400"),
-        demoMember("d4", "晚风", "V31", "4820"),
-        demoMember("d5", "半糖去冰", "V12", "320")
-    ]
-
-    private static func demoMember(_ id: String, _ title: String, _ medal: String, _ honor: String) -> Member {
-        Member(itemId: id, title: title, medal: medal, honor: honor, artistName: "虞书欣")
-    }
-}
-
 // MARK: - View
 
 struct FamilyDetailView: View {
@@ -413,42 +173,28 @@ struct FamilyDetailView: View {
 
 // MARK: - 荣誉值贡献卡
 
-/// 标题 + 本日/本周两个数 + 近 7 天圆点图 + 逐日明细。
+/// 标题 + 本日/本周两个数 + 圆点图表 + 范围切换 + 逐日明细。
 struct FamilyHonorCard: View {
     @ObservedObject var model: FamilyDetailModel
 
-    private var dayMax: Double {
-        max((model.chartPoints.map(\.total).max() ?? 0) * 1.12, 1)
-    }
-
     var body: some View {
         InfoCard {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 14) {
-                    Text("荣誉值贡献")
-                        .font(.system(size: 17, weight: .semibold))
-                    Spacer(minLength: 8)
-                    headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
-                    headerStat("本周荣誉值", Fmt.thousands(model.weekTotal))
-                }
-
-                Divider()
-                    .padding(.vertical, 12)
-
-                if model.hasHonorData {
-                    honorChart
-                } else {
-                    Text("还没有导入荣誉记录，导入后这里会按天汇总。")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 12)
-                }
-
-                Divider()
-                    .padding(.vertical, 12)
-
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                honorChart
+                rangePicker
                 dayRecordList
             }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Text("荣誉值贡献")
+                .font(.system(size: 17, weight: .semibold))
+            Spacer(minLength: 8)
+            headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
+            headerStat("本周荣誉值", Fmt.thousands(model.weekTotal))
         }
     }
 
@@ -463,7 +209,22 @@ struct FamilyHonorCard: View {
         }
     }
 
-    /// 实心圆=当日最终荣誉值，空心圆=当日付费荣誉值；只连两圆，空心圆下方不落线。全部用 Swift Charts 原生 Mark。
+    /// 右下角原生分段控件，切换图表范围。
+    private var rangePicker: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Picker("范围", selection: $model.range) {
+                ForEach(HonorRange.allCases) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 180)
+        }
+    }
+
+    /// 实心圆=该段最终荣誉值，空心圆=该段付费荣誉值；只连两圆，空心圆下方不落线。全部用 Swift Charts 原生 Mark。
     private var honorChart: some View {
         Chart {
             ForEach(model.standards) { standard in
@@ -472,9 +233,9 @@ struct FamilyHonorCard: View {
                     xEnd: .value("止", model.standardEnd(standard)),
                     y: .value("标准值", standard.value)
                 )
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                .foregroundStyle(Color(uiColor: .systemGray))
-                .annotation(position: .top, alignment: .leading, spacing: 2) {
+                .lineStyle(StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
+                .foregroundStyle(Color(uiColor: .systemGray2))
+                .annotation(position: .top, alignment: .leading, spacing: 1) {
                     Text("RYZ \(Fmt.abbreviated(standard.value))")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
@@ -483,7 +244,7 @@ struct FamilyHonorCard: View {
 
             ForEach(model.chartPoints) { point in
                 LineMark(
-                    x: .value("日", point.midDate),
+                    x: .value("时间", point.date),
                     y: .value("付费荣誉值", point.paid),
                     series: .value("段", point.index)
                 )
@@ -491,7 +252,7 @@ struct FamilyHonorCard: View {
                 .lineStyle(StrokeStyle(lineWidth: 1.2))
 
                 LineMark(
-                    x: .value("日", point.midDate),
+                    x: .value("时间", point.date),
                     y: .value("荣誉值", point.total),
                     series: .value("段", point.index)
                 )
@@ -499,7 +260,7 @@ struct FamilyHonorCard: View {
                 .lineStyle(StrokeStyle(lineWidth: 1.2))
 
                 PointMark(
-                    x: .value("日", point.midDate),
+                    x: .value("时间", point.date),
                     y: .value("荣誉值", point.total)
                 )
                 .foregroundStyle(Color.primary)
@@ -510,7 +271,7 @@ struct FamilyHonorCard: View {
                 }
 
                 PointMark(
-                    x: .value("日", point.midDate),
+                    x: .value("时间", point.date),
                     y: .value("付费荣誉值", point.paid)
                 )
                 .foregroundStyle(Color.primary)
@@ -522,7 +283,7 @@ struct FamilyHonorCard: View {
                 }
             }
         }
-        .chartYScale(domain: 0...dayMax)
+        .chartYScale(domain: 0...model.chartMax)
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
@@ -542,7 +303,7 @@ struct FamilyHonorCard: View {
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
                         Text(model.axisLabel(for: date))
-                            .font(.system(size: 10))
+                            .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                     }
                 }
