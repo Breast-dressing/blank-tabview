@@ -87,6 +87,9 @@ final class FamilyDetailModel: ObservableObject {
 
     init(family: Family) {
         self.family = family
+        if ProcessInfo.processInfo.arguments.contains("-demoWeek") {
+            range = .week
+        }
     }
 
     /// 最新家族数据（总荣誉缺失时会重新拉一次详情）。
