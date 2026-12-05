@@ -110,7 +110,7 @@ struct FamilyDetailView: View {
 
 // MARK: - 荣誉值贡献（页面内直接铺开）
 
-/// 家族名 + 五个数字 + 展示时间 + 圆点图表，不套卡片。
+/// 家族名 + 三个数字 + 展示时间 + 圆点图表，不套卡片。
 struct FamilyHonorSection: View {
     @ObservedObject var model: FamilyDetailModel
     @State private var editingRange = false
@@ -136,8 +136,6 @@ struct FamilyHonorSection: View {
                     headerStat("总荣誉值", model.honorText)
                     headerStat("PK胜场", model.currentFamily.pkWin)
                     headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
-                    headerStat("本周荣誉值", Fmt.thousands(model.weekTotal))
-                    headerStat("周排名", Fmt.rank(model.currentFamily.rank))
                 }
             }
 
@@ -228,7 +226,7 @@ struct FamilyHonorSection: View {
                 .symbol {
                     Circle()
                         .strokeBorder(Color.primary, lineWidth: 1.5)
-                        .background(Circle().fill(Color(uiColor: .systemBackground)))
+                        .background(Circle().fill(Color(uiColor: .systemGroupedBackground)))
                         .frame(width: 9, height: 9)
                 }
             }
