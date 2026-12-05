@@ -235,7 +235,7 @@ struct FamilyHonorCard: View {
                 )
                 .lineStyle(StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
                 .foregroundStyle(Color(uiColor: .systemGray2))
-                .annotation(position: .top, alignment: .leading, spacing: 7) {
+                .annotation(position: .bottom, alignment: .leading, spacing: 3) {
                     Text("RYZ \(Fmt.abbreviated(standard.value))")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
