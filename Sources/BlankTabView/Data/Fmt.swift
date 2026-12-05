@@ -39,6 +39,25 @@ enum Fmt {
         return negative ? "-" + out : out
     }
 
+    /// 缩写：6000 → 6K，60000 → 6W（万）。
+    static func abbreviated(_ value: Double) -> String {
+        let number = abs(value)
+        if number >= 10_000 {
+            return scaled(value / 10_000) + "W"
+        }
+        if number >= 1_000 {
+            return scaled(value / 1_000) + "K"
+        }
+        return String(Int(value.rounded()))
+    }
+
+    /// 保留一位小数，整数不显示 .0。
+    private static func scaled(_ number: Double) -> String {
+        let rounded = (number * 10).rounded() / 10
+        if rounded == rounded.rounded() { return String(Int(rounded)) }
+        return String(format: "%.1f", rounded)
+    }
+
     static func rank(_ value: String?) -> String {
         guard let value else { return "--" }
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
