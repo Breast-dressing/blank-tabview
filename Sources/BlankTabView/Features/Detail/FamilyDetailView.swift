@@ -485,7 +485,7 @@ struct FamilyHonorCard: View {
                 LineMark(
                     x: .value("日", point.midDate),
                     y: .value("付费荣誉值", point.paid),
-                    series: .value("段", point.index * 2)
+                    series: .value("段", point.index)
                 )
                 .foregroundStyle(Color.primary)
                 .lineStyle(StrokeStyle(lineWidth: 1.2))
@@ -493,7 +493,7 @@ struct FamilyHonorCard: View {
                 LineMark(
                     x: .value("日", point.midDate),
                     y: .value("荣誉值", point.total),
-                    series: .value("段", point.index * 2 + 1)
+                    series: .value("段", point.index)
                 )
                 .foregroundStyle(Color.primary)
                 .lineStyle(StrokeStyle(lineWidth: 1.2))
@@ -506,7 +506,7 @@ struct FamilyHonorCard: View {
                 .symbol {
                     Circle()
                         .fill(Color.primary)
-                        .frame(width: 9, height: 9)
+                        .frame(width: 10, height: 10)
                 }
 
                 PointMark(
@@ -518,7 +518,7 @@ struct FamilyHonorCard: View {
                     Circle()
                         .strokeBorder(Color.primary, lineWidth: 1.5)
                         .background(Circle().fill(Color(uiColor: .systemBackground)))
-                        .frame(width: 9, height: 9)
+                        .frame(width: 8, height: 8)
                 }
             }
         }
