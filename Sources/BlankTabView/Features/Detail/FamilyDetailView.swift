@@ -269,17 +269,7 @@ struct FamilyHonorCard: View {
             }
         }
         .chartYScale(domain: 0...model.chartMax)
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text(Fmt.abbreviated(number))
-                            .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
+        .chartYAxis(.hidden)
         .chartXScale(domain: model.chartDomain)
         .chartXAxis {
             AxisMarks(values: model.axisDates) { value in
