@@ -13,8 +13,8 @@ struct FamilyDetailView: View {
 
     var body: some View {
         DetailScroll {
-            profileCard
-            honorCard
+            FamilyHonorSection(model: model)
+            FamilyHonorRecordsCard(model: model)
             membersCard
             if model.belowCount > 0 { belowCard }
 
@@ -29,68 +29,6 @@ struct FamilyDetailView: View {
         .navigationTitle(model.currentFamily.name.isEmpty ? "家族详情" : model.currentFamily.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
-    }
-
-    private var profileCard: some View {
-        InfoCard {
-            HStack(spacing: 12) {
-                AvatarCircle(urlString: model.currentFamily.avatar, size: 56)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name)
-                        .font(.system(size: 19, weight: .bold))
-                        .lineLimit(1)
-                    if !model.currentFamily.sign.isEmpty {
-                        Text(model.currentFamily.sign)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer()
-            }
-
-            HStack(alignment: .top, spacing: 0) {
-                stat("总荣誉值", model.honorText)
-                stat("PK胜场", model.currentFamily.pkWin)
-                memberCountStat
-            }
-        }
-    }
-
-    private func stat(_ label: String, _ value: String) -> some View {
-        VStack(spacing: 5) {
-            Text(value)
-                .font(.system(size: 18, weight: .bold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var memberCountStat: some View {
-        NavigationLink(value: ProfileDestination.memberList(model.currentFamily)) {
-            VStack(spacing: 5) {
-                Text("\(model.currentFamily.memberCount)")
-                    .font(.system(size: 18, weight: .bold))
-                    .monospacedDigit()
-                HStack(spacing: 2) {
-                    Text("成员数").font(.system(size: 11))
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                }
-                .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var honorCard: some View {
-        FamilyHonorCard(model: model)
     }
 
     private var membersCard: some View {
@@ -170,20 +108,17 @@ struct FamilyDetailView: View {
     }
 }
 
-// MARK: - 荣誉值贡献卡
+// MARK: - 荣誉值贡献（页面内直接铺开）
 
-/// 标题 + 展示时间 + 三个数字 + 圆点图表 + 逐日明细。
-struct FamilyHonorCard: View {
+/// 家族名 + 展示时间 + 五个数字 + 圆点图表，不套卡片。
+struct FamilyHonorSection: View {
     @ObservedObject var model: FamilyDetailModel
     @State private var editingRange = false
 
     var body: some View {
-        InfoCard {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                honorChart
-                dayRecordList
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            honorChart
         }
         .sheet(isPresented: $editingRange) {
             rangeEditor
@@ -191,10 +126,11 @@ struct FamilyHonorCard: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("荣誉值贡献")
+                Text(model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name)
                     .font(.system(size: 17, weight: .semibold))
+                    .lineLimit(1)
                 Button {
                     editingRange = true
                 } label: {
@@ -208,7 +144,9 @@ struct FamilyHonorCard: View {
                 }
                 .buttonStyle(.plain)
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
+            headerStat("总荣誉值", model.honorText)
+            headerStat("PK胜场", model.currentFamily.pkWin)
             headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
             headerStat("本周荣誉值", Fmt.thousands(model.weekTotal))
             headerStat("周排名", Fmt.rank(model.currentFamily.rank))
@@ -218,12 +156,16 @@ struct FamilyHonorCard: View {
     private func headerStat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
             Text(label)
-                .font(.system(size: 11))
+                .font(.system(size: 10))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
             Text(value)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
+        .layoutPriority(1)
     }
 
     /// 点击展示时间后弹出：系统 DatePicker 选起止日期。
@@ -306,26 +248,33 @@ struct FamilyHonorCard: View {
         }
         .frame(height: 170)
     }
+}
 
-    @ViewBuilder
-    private var dayRecordList: some View {
-        if model.dayRecords.isEmpty {
-            Text("暂无荣誉值记录")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-        } else {
-            VStack(spacing: 0) {
-                ForEach(model.dayRecords) { record in
-                    HStack {
-                        Text(record.label)
-                            .font(.system(size: 13, weight: .medium))
-                        Spacer()
-                        Text("+\(Fmt.thousands(record.total))")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Color.orange)
-                            .monospacedDigit()
+// MARK: - 逐日明细卡
+
+struct FamilyHonorRecordsCard: View {
+    @ObservedObject var model: FamilyDetailModel
+
+    var body: some View {
+        InfoCard {
+            if model.dayRecords.isEmpty {
+                Text("暂无荣誉值记录")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(model.dayRecords) { record in
+                        HStack {
+                            Text(record.label)
+                                .font(.system(size: 13, weight: .medium))
+                            Spacer()
+                            Text("+\(Fmt.thousands(record.total))")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(Color.orange)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, 6)
                     }
-                    .padding(.vertical, 6)
                 }
             }
         }
