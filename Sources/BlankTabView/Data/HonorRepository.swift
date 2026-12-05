@@ -61,8 +61,21 @@ final class HonorRepository: @unchecked Sendable {
         }
     }
 
-    /// 近 N 天每日荣誉合计（从旧到新，最后一位是今天）。
-    func dailyTotals(_ memberName: String, days: Int = 7, now: Date = Date()) -> DailyTotals {
+    /// 付费荣誉任务关键字：需要消费才能拿到的任务。
+    static let paidTaskKeywords = ["付费", "购买", "开通", "充值", "续费", "赠送", "送礼", "会员"]
+
+    static func isPaidTask(_ name: String) -> Bool {
+        guard !name.isEmpty else { return false }
+        return paidTaskKeywords.contains { name.contains($0) }
+    }
+
+    /// 近 N 天每日荣誉合计（从旧到新，最后一位是今天）；`filter` 为空时统计全部。
+    func dailyTotals(
+        _ memberName: String,
+        days: Int = 7,
+        now: Date = Date(),
+        filter: ((HonorRecord) -> Bool)? = nil
+    ) -> DailyTotals {
         let groups = group(recordsOf(memberName))
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
@@ -79,11 +92,33 @@ final class HonorRepository: @unchecked Sendable {
                     guard let date = group.timestamp else { return false }
                     return calendar.isDate(date, inSameDayAs: day)
                 }
-                .reduce(0) { $0 + $1.total }
+                .map { group -> Double in
+                    guard let filter else { return group.total }
+                    return group.records.filter(filter).reduce(0) { $0 + $1.valueNumber }
+                }
+                .reduce(0, +)
             if total > 0 { hasData = true }
             values.append(total)
         }
 
+        return DailyTotals(values: values, hasData: hasData)
+    }
+
+    /// 近 N 天每日付费荣誉合计。
+    func paidDailyTotals(_ memberName: String, days: Int = 7, now: Date = Date()) -> DailyTotals {
+        dailyTotals(memberName, days: days, now: now) { Self.isPaidTask($0.taskName) }
+    }
+
+    func familyDailyPaidTotals(_ names: [String], days: Int = 7, now: Date = Date()) -> DailyTotals {
+        var values = Array(repeating: 0.0, count: days)
+        var hasData = false
+        for name in names {
+            let totals = paidDailyTotals(name, days: days, now: now)
+            hasData = hasData || totals.hasData
+            for (index, value) in totals.values.enumerated() where index < values.count {
+                values[index] += value
+            }
+        }
         return DailyTotals(values: values, hasData: hasData)
     }
 

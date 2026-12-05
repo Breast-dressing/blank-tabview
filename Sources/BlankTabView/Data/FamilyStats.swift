@@ -26,4 +26,13 @@ final class FamilyStatsService: @unchecked Sendable {
         }
         return honors.familyDailyTotals(names, days: days)
     }
+
+    /// 近 `days` 天每日付费荣誉（从旧到新）。
+    func weekPaidTotals(_ family: Family, members: [Member], days: Int = 7) -> DailyTotals {
+        let names = members.map(\.title).filter { !$0.isEmpty }
+        guard !names.isEmpty else {
+            return DailyTotals(values: Array(repeating: 0, count: days), hasData: false)
+        }
+        return honors.familyDailyPaidTotals(names, days: days)
+    }
 }
