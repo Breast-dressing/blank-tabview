@@ -475,7 +475,7 @@ struct FamilyHonorCard: View {
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .foregroundStyle(Color(uiColor: .systemGray))
                 .annotation(position: .top, alignment: .leading, spacing: 2) {
-                    Text("标准值 \(Fmt.thousands(standard.value))")
+                    Text("RYZ \(Fmt.abbreviated(standard.value))")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
                 }
@@ -506,7 +506,7 @@ struct FamilyHonorCard: View {
                 .symbol {
                     Circle()
                         .fill(Color.primary)
-                        .frame(width: 10, height: 10)
+                        .frame(width: 9, height: 9)
                 }
 
                 PointMark(
@@ -518,7 +518,7 @@ struct FamilyHonorCard: View {
                     Circle()
                         .strokeBorder(Color.primary, lineWidth: 1.5)
                         .background(Circle().fill(Color(uiColor: .systemBackground)))
-                        .frame(width: 8, height: 8)
+                        .frame(width: 9, height: 9)
                 }
             }
         }
@@ -529,7 +529,7 @@ struct FamilyHonorCard: View {
                     .foregroundStyle(Color(uiColor: .systemGray5))
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
-                        Text(Fmt.thousands(number))
+                        Text(Fmt.abbreviated(number))
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                     }
