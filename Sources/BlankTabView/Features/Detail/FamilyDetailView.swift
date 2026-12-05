@@ -234,7 +234,7 @@ struct FamilyHonorCard: View {
                     series: .value("段", point.index)
                 )
                 .foregroundStyle(Color.primary)
-                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                .lineStyle(StrokeStyle(lineWidth: 15, lineCap: .round))
 
                 LineMark(
                     x: .value("时间", point.date),
@@ -242,7 +242,7 @@ struct FamilyHonorCard: View {
                     series: .value("段", point.index)
                 )
                 .foregroundStyle(Color.primary)
-                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                .lineStyle(StrokeStyle(lineWidth: 15, lineCap: .round))
             }
         }
         .chartYScale(domain: 0...model.chartMax)
