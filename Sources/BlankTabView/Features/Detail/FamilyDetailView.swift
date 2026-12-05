@@ -136,6 +136,7 @@ struct FamilyHonorSection: View {
                 } label: {
                     HStack(spacing: 3) {
                         Text(model.rangeLabel)
+                            .lineLimit(1)
                         Image(systemName: "chevron.down")
                             .font(.system(size: 8, weight: .semibold))
                     }

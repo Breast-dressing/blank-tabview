@@ -172,11 +172,11 @@ final class FamilyDetailModel: ObservableObject {
     var rangeLabel: String {
         let range = displayRange
         let calendar = Calendar.current
-        let head = Self.monthDay(range.start)
+        let head = Self.slashDay(range.start)
         if calendar.isDate(range.end, inSameDayAs: Date()) {
             return "\(head) – 今天"
         }
-        return "\(head) – \(Self.monthDay(range.end))"
+        return "\(head) – \(Self.slashDay(range.end))"
     }
 
     /// X 轴刻度：最多 6 个，末位固定是最后一天。
@@ -222,6 +222,11 @@ final class FamilyDetailModel: ObservableObject {
             return "今天"
         }
         return Self.monthDay(date)
+    }
+
+    private static func slashDay(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+        return "\(parts.month ?? 0)/\(parts.day ?? 0)"
     }
 
     private static func monthDay(_ date: Date) -> String {
