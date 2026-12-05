@@ -110,7 +110,7 @@ struct FamilyDetailView: View {
 
 // MARK: - 荣誉值贡献（页面内直接铺开）
 
-/// 家族名 + 展示时间 + 五个数字 + 圆点图表，不套卡片。
+/// 家族名 + 五个数字 + 展示时间 + 圆点图表，不套卡片。
 struct FamilyHonorSection: View {
     @ObservedObject var model: FamilyDetailModel
     @State private var editingRange = false
@@ -126,31 +126,33 @@ struct FamilyHonorSection: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
                 Text(model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name)
                     .font(.system(size: 17, weight: .semibold))
                     .lineLimit(1)
-                Button {
-                    editingRange = true
-                } label: {
-                    HStack(spacing: 3) {
-                        Text(model.rangeLabel)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 8, weight: .semibold))
-                    }
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                HStack(alignment: .top, spacing: 10) {
+                    headerStat("总荣誉值", model.honorText)
+                    headerStat("PK胜场", model.currentFamily.pkWin)
+                    headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
+                    headerStat("本周荣誉值", Fmt.thousands(model.weekTotal))
+                    headerStat("周排名", Fmt.rank(model.currentFamily.rank))
                 }
-                .buttonStyle(.plain)
             }
-            Spacer(minLength: 4)
-            headerStat("总荣誉值", model.honorText)
-            headerStat("PK胜场", model.currentFamily.pkWin)
-            headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
-            headerStat("本周荣誉值", Fmt.thousands(model.weekTotal))
-            headerStat("周排名", Fmt.rank(model.currentFamily.rank))
+
+            Button {
+                editingRange = true
+            } label: {
+                HStack(spacing: 3) {
+                    Text(model.rangeLabel)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                }
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
         }
     }
 
