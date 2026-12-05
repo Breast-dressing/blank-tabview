@@ -173,7 +173,7 @@ struct FamilyDetailView: View {
 
 // MARK: - 荣誉值贡献卡
 
-/// 标题 + 本日/本周两个数 + 圆点图表 + 范围切换 + 逐日明细。
+/// 标题 + 本日/本周两个数 + 线段图表 + 范围切换 + 逐日明细。
 struct FamilyHonorCard: View {
     @ObservedObject var model: FamilyDetailModel
 
@@ -224,63 +224,25 @@ struct FamilyHonorCard: View {
         }
     }
 
-    /// 实心圆=该段最终荣誉值，空心圆=该段付费荣誉值；只连两圆，空心圆下方不落线。全部用 Swift Charts 原生 Mark。
+    /// 每段一条圆头粗线：上端=该段最终荣誉值，下端=该段付费荣誉值。全部用 Swift Charts 原生 Mark。
     private var honorChart: some View {
         Chart {
-            ForEach(model.standards) { standard in
-                RuleMark(
-                    xStart: .value("起", model.standardStart(standard)),
-                    xEnd: .value("止", model.standardEnd(standard)),
-                    y: .value("标准值", standard.value)
-                )
-                .lineStyle(StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
-                .foregroundStyle(Color(uiColor: .systemGray2))
-                .annotation(position: .bottom, alignment: .leading, spacing: 3) {
-                    Text("RYZ \(Fmt.abbreviated(standard.value))")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
             ForEach(model.chartPoints) { point in
-                LineMark(
-                    x: .value("时间", point.date),
-                    y: .value("付费荣誉值", point.paid),
-                    series: .value("段", point.index)
-                )
-                .foregroundStyle(Color.primary)
-                .lineStyle(StrokeStyle(lineWidth: 1.2))
-
                 LineMark(
                     x: .value("时间", point.date),
                     y: .value("荣誉值", point.total),
                     series: .value("段", point.index)
                 )
                 .foregroundStyle(Color.primary)
-                .lineStyle(StrokeStyle(lineWidth: 1.2))
+                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
 
-                PointMark(
+                LineMark(
                     x: .value("时间", point.date),
-                    y: .value("荣誉值", point.total)
+                    y: .value("付费荣誉值", point.paid),
+                    series: .value("段", point.index)
                 )
                 .foregroundStyle(Color.primary)
-                .symbol {
-                    Circle()
-                        .fill(Color.primary)
-                        .frame(width: 9, height: 9)
-                }
-
-                PointMark(
-                    x: .value("时间", point.date),
-                    y: .value("付费荣誉值", point.paid)
-                )
-                .foregroundStyle(Color.primary)
-                .symbol {
-                    Circle()
-                        .strokeBorder(Color.primary, lineWidth: 1.5)
-                        .background(Circle().fill(Color(uiColor: .systemBackground)))
-                        .frame(width: 9, height: 9)
-                }
+                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
             }
         }
         .chartYScale(domain: 0...model.chartMax)

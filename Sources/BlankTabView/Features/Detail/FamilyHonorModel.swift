@@ -42,21 +42,13 @@ struct FamilyDayRecord: Identifiable, Hashable {
     var id: String { dateKey }
 }
 
-/// 图表上的一段（日/周/月/年）：实心圆取 `total`，空心圆取 `paid`。
+/// 图表上的一段（日/周/月/年）：线段上端取 `total`，下端取 `paid`。
 struct FamilyDayPoint: Identifiable, Hashable {
     var index: Int
     var date: Date
     var total: Double
     var paid: Double
     var id: Int { index }
-}
-
-/// 图表上的标准值横线，`from`/`to` 是当前范围里的段下标。
-struct FamilyHonorStandard: Identifiable, Hashable {
-    var value: Double
-    var from: Int
-    var to: Int
-    var id: String { "\(value)-\(from)-\(to)" }
 }
 
 // MARK: - Model
@@ -73,9 +65,6 @@ final class FamilyDetailModel: ObservableObject {
     @Published private(set) var dayRecords: [FamilyDayRecord] = []
     @Published private(set) var chartPoints: [FamilyDayPoint] = []
     @Published var expanded = false
-
-    /// 图表里的标准值线，空数组则不画。
-    @Published private(set) var standards: [FamilyHonorStandard] = []
 
     /// 图表展示范围，切换后重排所有点与线。
     @Published var range: HonorRange = .day {
@@ -167,14 +156,12 @@ final class FamilyDetailModel: ObservableObject {
     func refreshChart() {
         if isDemo {
             let demo = Self.demoChart(range)
-            standards = demo.standards
             applyChart(dates: demo.dates, values: demo.values, paid: demo.paid)
             return
         }
 
         let buckets = services.stats.buckets(family, members: members, unit: range.unit, count: range.count)
         guard buckets.count == range.count else {
-            standards = []
             chartPoints = []
             return
         }
@@ -254,20 +241,6 @@ final class FamilyDetailModel: ObservableObject {
         }
     }
 
-    /// 标准值线起点：对齐到第 `from` 段。
-    func standardStart(_ standard: FamilyHonorStandard) -> Date {
-        guard !chartPoints.isEmpty else { return chartDomain.lowerBound }
-        let index = min(max(standard.from, 0), chartPoints.count - 1)
-        return chartPoints[index].date.addingTimeInterval(-chartGap * 0.4)
-    }
-
-    /// 标准值线终点：对齐到第 `to` 段。
-    func standardEnd(_ standard: FamilyHonorStandard) -> Date {
-        guard !chartPoints.isEmpty else { return chartDomain.upperBound }
-        let index = min(max(standard.to, 0), chartPoints.count - 1)
-        return chartPoints[index].date.addingTimeInterval(chartGap * 0.4)
-    }
-
     /// 最近 7 天逐日明细，记录列表按新→旧展示。
     private func buildDayRecords(_ values: [Double]) {
         let calendar = Calendar.current
@@ -311,7 +284,7 @@ final class FamilyDetailModel: ObservableObject {
 
     private static func demoChart(
         _ range: HonorRange
-    ) -> (dates: [Date], values: [Double], paid: [Double], standards: [FamilyHonorStandard]) {
+    ) -> (dates: [Date], values: [Double], paid: [Double]) {
         let calendar = Calendar.current
         let now = Date()
         let dates: [Date] = stride(from: range.count - 1, through: 0, by: -1).compactMap {
@@ -319,45 +292,13 @@ final class FamilyDetailModel: ObservableObject {
         }
         switch range {
         case .day:
-            return (
-                dates,
-                demoDayValues,
-                demoDayPaid,
-                [
-                    FamilyHonorStandard(value: 2500, from: 0, to: 3),
-                    FamilyHonorStandard(value: 4500, from: 4, to: 6)
-                ]
-            )
+            return (dates, demoDayValues, demoDayPaid)
         case .week:
-            return (
-                dates,
-                demoWeekValues,
-                demoWeekPaid,
-                [
-                    FamilyHonorStandard(value: 24000, from: 0, to: 4),
-                    FamilyHonorStandard(value: 33000, from: 5, to: 7)
-                ]
-            )
+            return (dates, demoWeekValues, demoWeekPaid)
         case .month:
-            return (
-                dates,
-                demoMonthValues,
-                demoMonthPaid,
-                [
-                    FamilyHonorStandard(value: 90000, from: 0, to: 2),
-                    FamilyHonorStandard(value: 120000, from: 3, to: 5)
-                ]
-            )
+            return (dates, demoMonthValues, demoMonthPaid)
         case .year:
-            return (
-                dates,
-                demoYearValues,
-                demoYearPaid,
-                [
-                    FamilyHonorStandard(value: 700000, from: 0, to: 2),
-                    FamilyHonorStandard(value: 950000, from: 3, to: 4)
-                ]
-            )
+            return (dates, demoYearValues, demoYearPaid)
         }
     }
 
