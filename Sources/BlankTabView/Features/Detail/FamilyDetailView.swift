@@ -51,7 +51,6 @@ struct FamilyDetailView: View {
 
             HStack(alignment: .top, spacing: 0) {
                 stat("总荣誉值", model.honorText)
-                stat("周排名", Fmt.rank(model.currentFamily.rank))
                 stat("PK胜场", model.currentFamily.pkWin)
                 memberCountStat
             }
@@ -173,28 +172,46 @@ struct FamilyDetailView: View {
 
 // MARK: - 荣誉值贡献卡
 
-/// 标题 + 本日/本周两个数 + 圆点图表 + 范围切换 + 逐日明细。
+/// 标题 + 展示时间 + 三个数字 + 圆点图表 + 逐日明细。
 struct FamilyHonorCard: View {
     @ObservedObject var model: FamilyDetailModel
+    @State private var editingRange = false
 
     var body: some View {
         InfoCard {
             VStack(alignment: .leading, spacing: 12) {
                 header
                 honorChart
-                rangePicker
                 dayRecordList
             }
+        }
+        .sheet(isPresented: $editingRange) {
+            rangeEditor
         }
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Text("荣誉值贡献")
-                .font(.system(size: 17, weight: .semibold))
-            Spacer(minLength: 8)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("荣誉值贡献")
+                    .font(.system(size: 17, weight: .semibold))
+                Button {
+                    editingRange = true
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(model.rangeLabel)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer(minLength: 6)
             headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
             headerStat("本周荣誉值", Fmt.thousands(model.weekTotal))
+            headerStat("周排名", Fmt.rank(model.currentFamily.rank))
         }
     }
 
@@ -209,22 +226,25 @@ struct FamilyHonorCard: View {
         }
     }
 
-    /// 右下角原生分段控件，切换图表范围。
-    private var rangePicker: some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Picker("范围", selection: $model.range) {
-                ForEach(HonorRange.allCases) { item in
-                    Text(item.rawValue).tag(item)
+    /// 点击展示时间后弹出：系统 DatePicker 选起止日期。
+    private var rangeEditor: some View {
+        NavigationStack {
+            Form {
+                DatePicker("开始", selection: $model.rangeStart, in: ...model.rangeEnd, displayedComponents: .date)
+                DatePicker("结束", selection: $model.rangeEnd, in: model.rangeStart...Date(), displayedComponents: .date)
+            }
+            .navigationTitle("展示时间")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { editingRange = false }
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 180)
         }
+        .presentationDetents([.medium])
     }
 
-    /// 实心圆=该段最终荣誉值，空心圆=该段付费荣誉值，两圆之间用线段相连。全部用 Swift Charts 原生 Mark。
+    /// 实心圆=当天最终荣誉值，空心圆=当天付费荣誉值，两圆之间用线段相连。全部用 Swift Charts 原生 Mark。
     private var honorChart: some View {
         Chart {
             ForEach(model.chartPoints) { point in

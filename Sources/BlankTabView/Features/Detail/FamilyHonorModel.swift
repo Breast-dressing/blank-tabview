@@ -1,37 +1,6 @@
 import Foundation
 import SwiftUI
 
-// MARK: - 范围
-
-/// 图表右下角的范围切换：日 / 周 / 月 / 年。
-enum HonorRange: String, CaseIterable, Identifiable {
-    case day = "日"
-    case week = "周"
-    case month = "月"
-    case year = "年"
-
-    var id: String { rawValue }
-
-    var unit: Calendar.Component {
-        switch self {
-        case .day: return .day
-        case .week: return .weekOfYear
-        case .month: return .month
-        case .year: return .year
-        }
-    }
-
-    /// 展示的段数。
-    var count: Int {
-        switch self {
-        case .day: return 7
-        case .week: return 8
-        case .month: return 6
-        case .year: return 5
-        }
-    }
-}
-
 // MARK: - 数据点
 
 /// 家族每日荣誉值明细（图表下面那份记录列表用）。
@@ -42,7 +11,7 @@ struct FamilyDayRecord: Identifiable, Hashable {
     var id: String { dateKey }
 }
 
-/// 图表上的一段（日/周/月/年）：线段上端取 `total`，下端取 `paid`。
+/// 图表上的一天：上端取 `total`，下端取 `paid`。
 struct FamilyDayPoint: Identifiable, Hashable {
     var index: Int
     var date: Date
@@ -66,19 +35,24 @@ final class FamilyDetailModel: ObservableObject {
     @Published private(set) var chartPoints: [FamilyDayPoint] = []
     @Published var expanded = false
 
-    /// 图表展示范围，切换后重排所有点与线。
-    @Published var range: HonorRange = .day {
-        didSet {
-            guard oldValue != range else { return }
-            refreshChart()
-        }
+    /// 图表展示的日期范围（含首尾），改动后自动重算。
+    @Published var rangeStart: Date {
+        didSet { refreshChart() }
     }
+
+    @Published var rangeEnd: Date {
+        didSet { refreshChart() }
+    }
+
+    /// 图表最多回看的天数，避免一次画太多点。
+    static let maxDays = 92
 
     init(family: Family) {
         self.family = family
-        if ProcessInfo.processInfo.arguments.contains("-demoWeek") {
-            range = .week
-        }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        rangeEnd = today
+        rangeStart = calendar.date(byAdding: .day, value: -6, to: today) ?? today
     }
 
     /// 最新家族数据（总荣誉缺失时会重新拉一次详情）。
@@ -152,19 +126,15 @@ final class FamilyDetailModel: ObservableObject {
         buildDayRecords(values)
     }
 
-    /// 按当前范围重排图表（切换范围时点、线全部移到新范围对应位置）。
+    /// 按当前展示范围重算图表。
     func refreshChart() {
+        let range = displayRange
         if isDemo {
-            let demo = Self.demoChart(range)
-            applyChart(dates: demo.dates, values: demo.values, paid: demo.paid)
+            let demo = Self.demoChart(from: range.start, to: range.end)
+            applyChart(dates: demo.dates, values: demo.totals, paid: demo.paid)
             return
         }
-
-        let buckets = services.stats.buckets(family, members: members, unit: range.unit, count: range.count)
-        guard buckets.count == range.count else {
-            chartPoints = []
-            return
-        }
+        let buckets = services.stats.buckets(family, members: members, from: range.start, to: range.end)
         applyChart(dates: buckets.map(\.start), values: buckets.map(\.total), paid: buckets.map(\.paid))
     }
 
@@ -188,25 +158,48 @@ final class FamilyDetailModel: ObservableObject {
         dayRecords.first?.total ?? 0
     }
 
-    /// X 轴刻度：每段一个。
+    /// 实际展示的范围：结束不晚于今天，跨度不超过 `maxDays`。
+    private var displayRange: (start: Date, end: Date) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let end = min(calendar.startOfDay(for: rangeEnd), today)
+        let limit = calendar.date(byAdding: .day, value: -(Self.maxDays - 1), to: end) ?? end
+        let start = max(min(calendar.startOfDay(for: rangeStart), end), limit)
+        return (start, end)
+    }
+
+    /// 图表顶部展示的时间文案。
+    var rangeLabel: String {
+        let range = displayRange
+        let calendar = Calendar.current
+        let head = Self.monthDay(range.start)
+        if calendar.isDate(range.end, inSameDayAs: Date()) {
+            return "\(head) – 今天"
+        }
+        return "\(head) – \(Self.monthDay(range.end))"
+    }
+
+    /// X 轴刻度：最多 6 个，末位固定是最后一天。
     var axisDates: [Date] {
-        chartPoints.map(\.date)
+        let count = chartPoints.count
+        guard count > 0 else { return [] }
+        let step = max(1, Int(ceil(Double(count) / 6.0)))
+        var dates: [Date] = []
+        var index = 0
+        while index < count {
+            dates.append(chartPoints[index].date)
+            index += step
+        }
+        if let last = chartPoints.last?.date, dates.last != last {
+            dates.append(last)
+        }
+        return dates
     }
 
-    /// 相邻两段的间隔。
-    var chartGap: TimeInterval {
-        if chartPoints.count >= 2 {
-            return max(chartPoints[1].date.timeIntervalSince(chartPoints[0].date), 3600)
-        }
-        switch range {
-        case .day: return 86_400
-        case .week: return 604_800
-        case .month: return 2_592_000
-        case .year: return 31_536_000
-        }
-    }
+    /// 相邻两天的间隔。
+    var chartGap: TimeInterval { 86_400 }
 
-    /// 横轴左右各留半段，首尾点与标签才不被切。
+    /// 横轴左右各留半天，首尾点与标签才不被切。
     var chartDomain: ClosedRange<Date> {
         guard let first = chartPoints.first?.date, let last = chartPoints.last?.date else {
             let now = Date()
@@ -222,23 +215,18 @@ final class FamilyDetailModel: ObservableObject {
         return peak > 0 ? peak * 1.12 : 1_000
     }
 
-    /// 轴标签随范围变化。
+    /// 轴标签：最后一天写「今天」，其余写月/日。
     func axisLabel(for date: Date) -> String {
         let calendar = Calendar.current
-        let isLast = chartPoints.last.map { calendar.isDate(date, inSameDayAs: $0.date) } ?? false
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        switch range {
-        case .day:
-            if isLast { return "今天" }
-            return "\(parts.month ?? 0)/\(parts.day ?? 0)"
-        case .week:
-            if isLast { return "本周" }
-            return "\(parts.month ?? 0)/\(parts.day ?? 0)"
-        case .month:
-            return "\(parts.month ?? 0)月"
-        case .year:
-            return "\(parts.year ?? 0)"
+        if let last = chartPoints.last?.date, calendar.isDate(date, inSameDayAs: last) {
+            return "今天"
         }
+        return Self.monthDay(date)
+    }
+
+    private static func monthDay(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+        return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
     }
 
     /// 最近 7 天逐日明细，记录列表按新→旧展示。
@@ -273,33 +261,27 @@ final class FamilyDetailModel: ObservableObject {
     private static let demoDayValues: [Double] = [1260, 3480, 2150, 4620, 5180, 3860, 6140]
     private static let demoDayPaid: [Double] = [320, 1280, 460, 1520, 2380, 940, 2960]
 
-    private static let demoWeekValues: [Double] = [18200, 24600, 15800, 31200, 28900, 35400, 27300, 38600]
-    private static let demoWeekPaid: [Double] = [6100, 8200, 4900, 11400, 9800, 13600, 9100, 15200]
-
-    private static let demoMonthValues: [Double] = [82000, 96000, 74000, 118000, 104000, 132000]
-    private static let demoMonthPaid: [Double] = [27000, 32000, 24000, 41000, 36000, 47000]
-
-    private static let demoYearValues: [Double] = [640000, 780000, 910000, 860000, 1080000]
-    private static let demoYearPaid: [Double] = [210000, 260000, 300000, 290000, 360000]
-
     private static func demoChart(
-        _ range: HonorRange
-    ) -> (dates: [Date], values: [Double], paid: [Double]) {
+        from start: Date,
+        to end: Date
+    ) -> (dates: [Date], totals: [Double], paid: [Double]) {
         let calendar = Calendar.current
-        let now = Date()
-        let dates: [Date] = stride(from: range.count - 1, through: 0, by: -1).compactMap {
-            HonorRepository.bucketStart(now, unit: range.unit, back: $0, calendar: calendar)
+        let last = calendar.startOfDay(for: end)
+        var dates: [Date] = []
+        var totals: [Double] = []
+        var paid: [Double] = []
+        var day = calendar.startOfDay(for: start)
+        var index = 0
+        while day <= last, index < 400 {
+            dates.append(day)
+            let boost = 1 + Double(index / demoDayValues.count) * 0.12
+            totals.append((demoDayValues[index % demoDayValues.count] * boost).rounded())
+            paid.append((demoDayPaid[index % demoDayPaid.count] * boost).rounded())
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+            index += 1
         }
-        switch range {
-        case .day:
-            return (dates, demoDayValues, demoDayPaid)
-        case .week:
-            return (dates, demoWeekValues, demoWeekPaid)
-        case .month:
-            return (dates, demoMonthValues, demoMonthPaid)
-        case .year:
-            return (dates, demoYearValues, demoYearPaid)
-        }
+        return (dates, totals, paid)
     }
 
     private static let demoMembers: [Member] = [

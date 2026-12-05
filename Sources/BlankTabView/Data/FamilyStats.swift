@@ -36,10 +36,10 @@ final class FamilyStatsService: @unchecked Sendable {
         return honors.familyDailyPaidTotals(names, days: days)
     }
 
-    /// 近 `count` 个时间单位的荣誉桶（日 / 周 / 月 / 年），供图表切换范围用。
-    func buckets(_ family: Family, members: [Member], unit: Calendar.Component, count: Int) -> [HonorBucketValue] {
+    /// 指定日期区间（含首尾）的每日荣誉桶，供图表使用。
+    func buckets(_ family: Family, members: [Member], from start: Date, to end: Date) -> [HonorBucketValue] {
         let names = members.map(\.title).filter { !$0.isEmpty }
         guard !names.isEmpty else { return [] }
-        return honors.familyBuckets(names, unit: unit, count: count)
+        return honors.familyBuckets(names, from: start, to: end)
     }
 }
