@@ -133,6 +133,8 @@ struct RankDetailView: View {
 /// 榜单行：头像在最左，右侧依次是名次与三行文本；最右是实心爱心与心动数。
 struct RankMemberRow: View {
     let item: RankMember
+    /// 家族成员列表复用本行时关掉右侧点赞区块。
+    var showsPraise: Bool = true
 
     private var name: String { item.title.isEmpty ? " " : item.title }
     private var wears: [String] { item.wearTexts.filter { !$0.isEmpty } }
@@ -205,26 +207,32 @@ struct RankMemberRow: View {
             Spacer(minLength: 8)
 
             // 心动数：实心爱心在上、数字在下方，数字用 caption（说明）语义字号。
-            VStack(spacing: 2) {
-                Image(systemName: "heart.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(item.isPraised ? Color.red : Color.secondary)
-                    .contentShape(Rectangle())
-                    .onTapGesture { revealExactPraise() }
-
-                Text(item.praiseNum > 0 ? RankPraise.short(item.praiseNum) : " ")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .contentShape(Rectangle())
-                    .onTapGesture { revealExactPraise() }
-                    .popover(isPresented: $showExactPraise, arrowEdge: .top) {
-                        Text(RankPraise.exact(item.praiseNum))
-                            .font(.footnote.monospacedDigit())
-                            .padding(12)
-                            .presentationCompactAdaptation(.popover)
-                    }
+            if showsPraise {
+                praiseBlock
             }
+        }
+    }
+
+    private var praiseBlock: some View {
+        VStack(spacing: 2) {
+            Image(systemName: "heart.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(item.isPraised ? Color.red : Color.secondary)
+                .contentShape(Rectangle())
+                .onTapGesture { revealExactPraise() }
+
+            Text(item.praiseNum > 0 ? RankPraise.short(item.praiseNum) : " ")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .contentShape(Rectangle())
+                .onTapGesture { revealExactPraise() }
+                .popover(isPresented: $showExactPraise, arrowEdge: .top) {
+                    Text(RankPraise.exact(item.praiseNum))
+                        .font(.footnote.monospacedDigit())
+                        .padding(12)
+                        .presentationCompactAdaptation(.popover)
+                }
         }
     }
 

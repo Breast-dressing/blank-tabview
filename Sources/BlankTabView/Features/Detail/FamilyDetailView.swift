@@ -68,11 +68,11 @@ struct FamilyDetailView: View {
                 VStack(spacing: 0) {
                     ForEach(model.displayMembers) { member in
                         NavigationLink(value: ProfileDestination.member(member.itemId)) {
-                            MemberSimpleRow(member: member)
+                            RankMemberRow(item: rankRow(member), showsPraise: false)
                         }
                         .buttonStyle(.plain)
                         if member.itemId != model.displayMembers.last?.itemId {
-                            Divider().padding(.leading, 44)
+                            Divider().padding(.leading, 58)
                         }
                     }
                 }
@@ -109,12 +109,12 @@ struct FamilyHonorSection: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 10) {
                 Text(model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.headline)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("\(Fmt.thousands(model.rangeTotal))荣誉值")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.title3)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -123,7 +123,7 @@ struct FamilyHonorSection: View {
                         editingTarget = true
                     } label: {
                         Text("目标\(Fmt.thousands(honorTarget))荣誉值")
-                            .font(.system(size: 10))
+                            .font(.footnote)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -141,7 +141,7 @@ struct FamilyHonorSection: View {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .semibold))
                 }
-                .font(.system(size: 11))
+                .font(.footnote)
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -282,33 +282,20 @@ struct FamilyHonorSection: View {
     }
 }
 
-// MARK: - 行
+// MARK: - 成员行
 
-struct MemberSimpleRow: View {
-    let member: Member
-
-    var body: some View {
-        HStack(spacing: 10) {
-            AvatarCircle(urlString: member.pic, size: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(member.title.isEmpty ? "未知成员" : member.title)
-                    .font(.system(size: 13, weight: .medium))
-                    .lineLimit(1)
-                if !member.medalText.isEmpty {
-                    Text(member.medalText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 6)
-            Text("荣誉 \(member.honor)")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-        }
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
+extension FamilyDetailView {
+    /// 家族成员 → 榜单行数据：铭牌沿用成员勋章，副文案换成荣誉值。
+    fileprivate func rankRow(_ member: Member) -> RankMember {
+        RankMember(
+            position: 0,
+            title: member.title,
+            pic: member.pic,
+            itemId: member.itemId,
+            wearTexts: member.medalText.isEmpty ? [] : [member.medalText],
+            honorTexts: [],
+            descTexts: ["荣誉值 \(member.honor)"]
+        )
     }
 }
 
