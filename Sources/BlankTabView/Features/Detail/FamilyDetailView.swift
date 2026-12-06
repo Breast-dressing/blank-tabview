@@ -69,6 +69,7 @@ struct FamilyDetailView: View {
                     ForEach(model.displayMembers) { member in
                         NavigationLink(value: ProfileDestination.member(member.itemId)) {
                             RankMemberRow(item: rankRow(member), showsPraise: false)
+                                .padding(.vertical, 6)
                         }
                         .buttonStyle(.plain)
                         if member.itemId != model.displayMembers.last?.itemId {
