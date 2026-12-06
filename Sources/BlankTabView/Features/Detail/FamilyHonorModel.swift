@@ -3,14 +3,6 @@ import SwiftUI
 
 // MARK: - 数据点
 
-/// 家族每日荣誉值明细（图表下面那份记录列表用）。
-struct FamilyDayRecord: Identifiable, Hashable {
-    var dateKey: String
-    var label: String
-    var total: Double
-    var id: String { dateKey }
-}
-
 /// 图表上的一天：上端取 `total`，下端取 `paid`。
 struct FamilyDayPoint: Identifiable, Hashable {
     var index: Int
@@ -30,10 +22,7 @@ final class FamilyDetailModel: ObservableObject {
     @Published private(set) var members: [Member] = []
     @Published private(set) var loading = true
     @Published private(set) var error: String?
-    @Published private(set) var weekTotal: Double = 0
-    @Published private(set) var dayRecords: [FamilyDayRecord] = []
     @Published private(set) var chartPoints: [FamilyDayPoint] = []
-    @Published var expanded = false
 
     /// 图表展示的日期范围（含首尾），改动后自动重算。
     @Published var rangeStart: Date {
@@ -86,7 +75,6 @@ final class FamilyDetailModel: ObservableObject {
         error = nil
         if isDemo {
             members = Self.demoMembers
-            reconcileHonor(Self.demoDayValues)
             refreshChart()
             loading = false
             return
@@ -106,24 +94,8 @@ final class FamilyDetailModel: ObservableObject {
             members = cached
             self.error = cached.isEmpty ? error.localizedDescription : nil
         }
-        computeHonor()
         refreshChart()
         loading = false
-    }
-
-    /// 明细列表固定看最近 7 天。
-    static let historyDays = 7
-
-    func computeHonor() {
-        let totals = services.stats.weekTotals(family, members: members, days: Self.historyDays)
-        guard totals.values.count == Self.historyDays else { return }
-        reconcileHonor(totals.values)
-    }
-
-    /// 本周荣誉值 + 明细列表。
-    private func reconcileHonor(_ values: [Double]) {
-        weekTotal = values.reduce(0, +)
-        buildDayRecords(values)
     }
 
     /// 按当前展示范围重算图表。
@@ -153,11 +125,6 @@ final class FamilyDetailModel: ObservableObject {
         chartPoints = points
     }
 
-    /// 本日荣誉值：最近 7 天的最后一天。
-    var todayTotal: Double {
-        dayRecords.first?.total ?? 0
-    }
-
     /// 实际展示的范围：结束不晚于今天，跨度不超过 `maxDays`。
     private var displayRange: (start: Date, end: Date) {
         let calendar = Calendar.current
@@ -179,21 +146,9 @@ final class FamilyDetailModel: ObservableObject {
         return "\(head) – \(Self.slashDay(range.end))"
     }
 
-    /// X 轴刻度：最多 6 个，末位固定是最后一天。
-    var axisDates: [Date] {
-        let count = chartPoints.count
-        guard count > 0 else { return [] }
-        let step = max(1, Int(ceil(Double(count) / 6.0)))
-        var dates: [Date] = []
-        var index = 0
-        while index < count {
-            dates.append(chartPoints[index].date)
-            index += step
-        }
-        if let last = chartPoints.last?.date, dates.last != last {
-            dates.append(last)
-        }
-        return dates
+    /// 当前展示时间范围内的荣誉值总和。
+    var rangeTotal: Double {
+        chartPoints.reduce(0) { $0 + $1.total }
     }
 
     /// 相邻两天的间隔。
@@ -215,51 +170,25 @@ final class FamilyDetailModel: ObservableObject {
         return peak > 0 ? peak * 1.12 : 1_000
     }
 
-    /// 轴标签：最后一天写「今天」，其余写月/日。
-    func axisLabel(for date: Date) -> String {
-        let calendar = Calendar.current
-        if let last = chartPoints.last?.date, calendar.isDate(date, inSameDayAs: last) {
-            return "今天"
-        }
-        return Self.monthDay(date)
-    }
-
     private static func slashDay(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.month, .day], from: date)
         return "\(parts.month ?? 0)/\(parts.day ?? 0)"
     }
 
-    private static func monthDay(_ date: Date) -> String {
-        let parts = Calendar.current.dateComponents([.month, .day], from: date)
-        return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
-    }
-
-    /// 最近 7 天逐日明细，记录列表按新→旧展示。
-    private func buildDayRecords(_ values: [Double]) {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        var records: [FamilyDayRecord] = []
-        for offset in 0..<values.count {
-            guard let date = calendar.date(byAdding: .day, value: offset - (values.count - 1), to: today) else {
-                continue
-            }
-            let key = Fmt.date(date)
-            records.append(FamilyDayRecord(dateKey: key, label: Fmt.dayLabel(key), total: values[offset]))
-        }
-        dayRecords = records.reversed()
-    }
-
-    var topMembers: [Member] { Array(members.prefix(5)) }
-
     /// 不达标：荣誉值 < 500，按荣誉升序。
-    var belowThreshold: [Member] {
-        let list = members
+    var belowMembers: [Member] {
+        members
             .filter { Fmt.parseNumber($0.honor) < 500 }
             .sorted { Fmt.parseNumber($0.honor) < Fmt.parseNumber($1.honor) }
-        return expanded ? list : Array(list.prefix(3))
     }
 
-    var belowCount: Int { members.filter { Fmt.parseNumber($0.honor) < 500 }.count }
+    /// 成员列表：不达标的排前面，最多展示 5 名。
+    var displayMembers: [Member] {
+        let below = belowMembers
+        let ids = Set(below.map(\.itemId))
+        let rest = members.filter { !ids.contains($0.itemId) }
+        return Array((below + rest).prefix(5))
+    }
 
     // MARK: - 截图用数据
 
@@ -291,8 +220,8 @@ final class FamilyDetailModel: ObservableObject {
 
     private static let demoMembers: [Member] = [
         demoMember("d1", "书欣的小尾巴", "V87", "128460"),
-        demoMember("d2", "柚子不加糖", "V72", "96210"),
-        demoMember("d3", "阿柚", "V65", "73400"),
+        demoMember("d2", "栀子不加糖", "V72", "96210"),
+        demoMember("d3", "阿栀", "V65", "73400"),
         demoMember("d4", "晚风", "V31", "4820"),
         demoMember("d5", "半糖去冰", "V12", "320")
     ]
