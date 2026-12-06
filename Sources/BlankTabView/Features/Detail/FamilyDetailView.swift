@@ -132,12 +132,14 @@ struct FamilyHonorSection: View {
             HStack(alignment: .top, spacing: 10) {
                 Text(model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name)
                     .font(.title)
+                    .fontWeight(.bold)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text(Fmt.thousands(model.rangeTotal))
                             .font(.title3)
+                            .fontWeight(.semibold)
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -188,6 +190,7 @@ struct FamilyHonorSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(.title3)
+                    .fontWeight(.semibold)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
