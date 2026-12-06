@@ -358,18 +358,26 @@ struct FamilyHonorChart: View {
                     .foregroundStyle(Color(uiColor: .systemGray5))
             }
             // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
+            // 最后一个刻度的标签会被 Charts 挤向左侧（右侧没有下一天可居中），实测约 7.5pt，这里补回。
             AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
-                // collisionResolution: .disabled —— 关闭边缘自动内缩，最后一个刻度才能正中对齐竖线。
-                AxisValueLabel(centered: true, collisionResolution: .disabled) {
+                AxisValueLabel(centered: true) {
                     if let date = value.as(Date.self) {
-                        Text(axisLabel(date.addingTimeInterval(43_200)))
+                        let day = date.addingTimeInterval(43_200)
+                        Text(axisLabel(day))
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
+                            .offset(x: isLastDay(day) ? 7.5 : 0)
                     }
                 }
             }
         }
         .frame(height: 170)
+    }
+
+    /// 是否是最后一个刻度（只给最后一个标签做位置补偿）。
+    private func isLastDay(_ day: Date) -> Bool {
+        guard let last = points.last?.date else { return false }
+        return abs(day.timeIntervalSince(last)) < 60
     }
 }
 
