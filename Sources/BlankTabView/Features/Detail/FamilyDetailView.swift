@@ -6,6 +6,13 @@ import UIKit
 
 struct FamilyDetailView: View {
     @StateObject private var model: FamilyDetailModel
+    /// 内容顶部的全局 Y：用于判断页面标题是否已被工具栏遮住。
+    @State private var contentTopY: CGFloat?
+    /// 页面标题被遮住后，才在工具栏显示标题。
+    @State private var showsBarTitle = false
+
+    /// 页面标题（.title 一行）完全滚出可视区所需的位移：上内边距 8 + 标题行高 34。
+    private let titleHideOffset: CGFloat = 42
 
     init(family: Family) {
         _model = StateObject(wrappedValue: FamilyDetailModel(family: family))
@@ -14,6 +21,11 @@ struct FamilyDetailView: View {
     var body: some View {
         DetailScroll {
             FamilyHonorSection(model: model)
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(key: ContentTopKey.self, value: geo.frame(in: .global).minY)
+                    }
+                )
             membersCard
 
             if model.loading {
@@ -24,7 +36,16 @@ struct FamilyDetailView: View {
                 }
             }
         }
-        .navigationTitle(model.currentFamily.name.isEmpty ? "家族详情" : model.currentFamily.name)
+        .onPreferenceChange(ContentTopKey.self) { y in
+            guard let start = contentTopY else {
+                contentTopY = y
+                return
+            }
+            let scrolled = start - y
+            let hidden = scrolled > titleHideOffset
+            if hidden != showsBarTitle { showsBarTitle = hidden }
+        }
+        .navigationTitle(showsBarTitle ? (model.currentFamily.name.isEmpty ? "家族详情" : model.currentFamily.name) : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -284,6 +305,16 @@ struct FamilyHonorSection: View {
             }
         }
         .frame(height: 170)
+    }
+}
+
+// MARK: - 滚动探测
+
+/// 内容顶部的全局坐标，用来判断页面标题是否已被工具栏遮住。
+private struct ContentTopKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }
 
