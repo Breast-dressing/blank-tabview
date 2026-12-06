@@ -110,21 +110,25 @@ struct FamilyHonorSection: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 10) {
                 Text(model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name)
-                    .font(.headline)
+                    .font(.title)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(Fmt.thousands(model.rangeTotal))荣誉值")
-                        .font(.title3)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(Fmt.thousands(model.rangeTotal))
+                            .font(.title3)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text("荣誉值")
+                            .font(.footnote)
+                    }
                     Button {
                         targetDraft = String(Int(honorTarget))
                         editingTarget = true
                     } label: {
                         Text("目标\(Fmt.thousands(honorTarget))荣誉值")
-                            .font(.footnote)
+                            .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -142,7 +146,7 @@ struct FamilyHonorSection: View {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .semibold))
                 }
-                .font(.footnote)
+                .font(.caption)
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -160,16 +164,16 @@ struct FamilyHonorSection: View {
 
     private func statCard(_ label: String, _ value: String) -> some View {
         InfoCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(value)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.title3)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                Text(label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
