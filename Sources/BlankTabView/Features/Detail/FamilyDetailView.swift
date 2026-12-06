@@ -34,7 +34,7 @@ struct FamilyDetailView: View {
                     Image(systemName: "plus")
                 }
             }
-            ToolbarSpacer(.fixed)
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: shareText) {
                     Image(systemName: "square.and.arrow.up")
@@ -263,12 +263,15 @@ struct FamilyHonorSection: View {
         .chartYAxis(.hidden)
         .chartXScale(domain: model.chartDomain)
         .chartXAxis {
-            AxisMarks(values: model.chartPoints.map(\.date)) { value in
+            AxisMarks(values: model.chartPoints.map(\.date)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(Color(uiColor: .systemGray5))
+            }
+            // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
+            AxisMarks(values: model.chartPoints.map { $0.date.addingTimeInterval(-43_200) }) { value in
                 AxisValueLabel(centered: true) {
                     if let date = value.as(Date.self) {
-                        Text(model.axisLabel(for: date))
+                        Text(model.axisLabel(for: date.addingTimeInterval(43_200)))
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                     }
