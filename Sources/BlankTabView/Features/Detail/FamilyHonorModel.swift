@@ -12,6 +12,15 @@ struct FamilyDayPoint: Identifiable, Hashable {
     var id: Int { index }
 }
 
+// MARK: - 成员合计
+
+/// 展示时间范围内某位成员的荣誉值合计（分享图片用）。
+struct FamilyMemberTotal: Identifiable, Hashable {
+    var id: String
+    var name: String
+    var total: Double
+}
+
 // MARK: - Model
 
 @MainActor
@@ -23,6 +32,8 @@ final class FamilyDetailModel: ObservableObject {
     @Published private(set) var loading = true
     @Published private(set) var error: String?
     @Published private(set) var chartPoints: [FamilyDayPoint] = []
+    /// 展示时间范围内每位成员的荣誉值合计（按合计降序）。
+    @Published private(set) var memberTotals: [FamilyMemberTotal] = []
 
     /// 图表展示的日期范围（含首尾），改动后自动重算。
     @Published var rangeStart: Date {
@@ -104,10 +115,42 @@ final class FamilyDetailModel: ObservableObject {
         if isDemo {
             let demo = Self.demoChart(from: range.start, to: range.end)
             applyChart(dates: demo.dates, values: demo.totals, paid: demo.paid)
+            refreshMemberTotals(range: range, memberTotal: demo.totals.reduce(0, +))
             return
         }
         let buckets = services.stats.buckets(family, members: members, from: range.start, to: range.end)
         applyChart(dates: buckets.map(\.start), values: buckets.map(\.total), paid: buckets.map(\.paid))
+        refreshMemberTotals(range: range, memberTotal: nil)
+    }
+
+    /// 每位成员在展示时间范围内的荣誉值合计，按合计降序。
+    private func refreshMemberTotals(range: (start: Date, end: Date), memberTotal demoTotal: Double?) {
+        let list = members.filter { !$0.title.isEmpty }
+        guard !list.isEmpty else {
+            memberTotals = []
+            return
+        }
+        if let demoTotal {
+            // 截图用数据：按成员总荣誉占比分摊区间合计，保证与图表总量一致。
+            let weights = list.map { max(Fmt.parseNumber($0.honor), 0) }
+            let sum = weights.reduce(0, +)
+            memberTotals = list.indices
+                .map { index -> FamilyMemberTotal in
+                    let member = list[index]
+                    let share = sum > 0 ? demoTotal * weights[index] / sum : demoTotal / Double(list.count)
+                    return FamilyMemberTotal(id: member.itemId, name: member.title, total: share.rounded())
+                }
+                .sorted { $0.total > $1.total }
+            return
+        }
+        memberTotals = list
+            .map { member in
+                let total = services.honors
+                    .familyBuckets([member.title], from: range.start, to: range.end)
+                    .reduce(0) { $0 + $1.total }
+                return FamilyMemberTotal(id: member.itemId, name: member.title, total: total)
+            }
+            .sorted { $0.total > $1.total }
     }
 
     private func applyChart(dates: [Date], values: [Double], paid: [Double]) {
