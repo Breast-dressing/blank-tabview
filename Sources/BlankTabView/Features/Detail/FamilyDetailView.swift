@@ -399,7 +399,7 @@ struct FamilyShareCard: View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(familyName)
-                        .font(.title2)
+                        .font(.largeTitle)
                         .fontWeight(.bold)
                         .lineLimit(1)
                     Text(rangeLabel)
@@ -425,20 +425,25 @@ struct FamilyShareCard: View {
                 axisLabel: axisLabel
             )
 
-            VStack(spacing: 0) {
-                ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
-                    HStack(spacing: 10) {
+            // 成员：一行两名，不加分隔线。
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 20, alignment: .leading),
+                    GridItem(.flexible(), spacing: 20, alignment: .leading)
+                ],
+                alignment: .leading,
+                spacing: 10
+            ) {
+                ForEach(members) { member in
+                    HStack(spacing: 6) {
                         Text(member.name)
                             .font(.system(size: 15, weight: .semibold))
                             .lineLimit(1)
-                        Spacer(minLength: 8)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 4)
                         Text(Fmt.thousands(member.total))
                             .font(.system(size: 15, weight: .semibold))
                             .monospacedDigit()
-                    }
-                    .padding(.vertical, 7)
-                    if index != members.count - 1 {
-                        Divider()
                     }
                 }
             }
