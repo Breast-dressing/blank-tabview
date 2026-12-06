@@ -10,6 +10,8 @@ struct FamilyDetailView: View {
     @State private var contentTopY: CGFloat?
     /// 页面标题被遮住后，才在工具栏显示标题。
     @State private var showsBarTitle = false
+    /// 分享用的荣誉图片（按当前展示范围渲染）。
+    @State private var shareURL: URL?
 
     /// 页面标题（.title 一行）完全滚出可视区所需的位移：上内边距 8 + 标题行高 34。
     private let titleHideOffset: CGFloat = 42
@@ -57,17 +59,61 @@ struct FamilyDetailView: View {
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: shareText) {
-                    Image(systemName: "square.and.arrow.up")
+                // 分享：优先分享按当前展示范围渲染的图片，渲染未就绪时退回文本。
+                if let shareURL {
+                    ShareLink(item: shareURL) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                } else {
+                    ShareLink(item: shareText) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
                 }
             }
         }
-        .task { await model.load() }
+        .task {
+            await model.load()
+            renderShareImage()
+        }
+        .onChange(of: model.memberTotals) { _, _ in
+            renderShareImage()
+        }
     }
 
     private var shareText: String {
         let family = model.currentFamily
         return "\(family.name) · 总荣誉值 \(model.honorText)"
+    }
+
+    /// 把「家族名 + 展示时间 + 同款图表 + 每位成员区间荣誉值」渲染成一张 PNG 供分享。
+    @MainActor private func renderShareImage() {
+        guard !model.chartPoints.isEmpty else {
+            shareURL = nil
+            return
+        }
+        let card = FamilyShareCard(
+            familyName: model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name,
+            rangeLabel: model.rangeLabel,
+            totalText: Fmt.thousands(model.rangeTotal),
+            points: model.chartPoints,
+            chartMax: model.chartMax,
+            chartDomain: model.chartDomain,
+            axisLabel: { model.axisLabel(for: $0) },
+            members: model.memberTotals
+        )
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        renderer.isOpaque = true
+        guard let image = renderer.uiImage, let data = image.pngData() else {
+            shareURL = nil
+            return
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("family-honor.png")
+        guard (try? data.write(to: url, options: .atomic)) != nil else {
+            shareURL = nil
+            return
+        }
+        shareURL = url
     }
 
     private var membersCard: some View {
@@ -116,7 +162,12 @@ struct FamilyHonorSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            honorChart
+            FamilyHonorChart(
+                points: model.chartPoints,
+                chartMax: model.chartMax,
+                chartDomain: model.chartDomain,
+                axisLabel: { model.axisLabel(for: $0) }
+            )
             statCards
         }
         .sheet(isPresented: $editingRange) {
@@ -243,11 +294,21 @@ struct FamilyHonorSection: View {
         }
         .presentationDetents([.medium])
     }
+}
 
-    /// 实心圆=当天最终荣誉值，空心圆=当天付费荣誉值，两圆之间用线段相连。全部用 Swift Charts 原生 Mark。
-    private var honorChart: some View {
+// MARK: - 圆点图表
+
+/// 实心圆=当天最终荣誉值，空心圆=当天付费荣誉值，两圆之间用线段相连。
+/// 页面与分享图片共用这一套原生 Mark，样式只有一处实现。
+struct FamilyHonorChart: View {
+    var points: [FamilyDayPoint]
+    var chartMax: Double
+    var chartDomain: ClosedRange<Date>
+    var axisLabel: (Date) -> String
+
+    var body: some View {
         Chart {
-            ForEach(model.chartPoints) { point in
+            ForEach(points) { point in
                 LineMark(
                     x: .value("时间", point.date),
                     y: .value("付费荣誉值", point.paid),
@@ -288,19 +349,19 @@ struct FamilyHonorSection: View {
                 }
             }
         }
-        .chartYScale(domain: 0...model.chartMax)
+        .chartYScale(domain: 0...chartMax)
         .chartYAxis(.hidden)
-        .chartXScale(domain: model.chartDomain)
+        .chartXScale(domain: chartDomain)
         .chartXAxis {
-            AxisMarks(values: model.chartPoints.map(\.date)) { _ in
+            AxisMarks(values: points.map(\.date)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(Color(uiColor: .systemGray5))
             }
             // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
-            AxisMarks(values: model.chartPoints.map { $0.date.addingTimeInterval(-43_200) }) { value in
+            AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
                 AxisValueLabel(centered: true) {
                     if let date = value.as(Date.self) {
-                        Text(model.axisLabel(for: date.addingTimeInterval(43_200)))
+                        Text(axisLabel(date.addingTimeInterval(43_200)))
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                     }
@@ -308,6 +369,103 @@ struct FamilyHonorSection: View {
             }
         }
         .frame(height: 170)
+    }
+}
+
+// MARK: - 分享图片
+
+/// 分享卡片：家族名 + 展示时间范围 + 同款图表 + 每位成员的区间荣誉值。
+struct FamilyShareCard: View {
+    var familyName: String
+    var rangeLabel: String
+    var totalText: String
+    var points: [FamilyDayPoint]
+    var chartMax: Double
+    var chartDomain: ClosedRange<Date>
+    var axisLabel: (Date) -> String
+    var members: [FamilyMemberTotal]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(familyName)
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .lineLimit(1)
+                    Text(rangeLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(totalText)
+                        .font(.title3)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                    Text("区间荣誉值")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            FamilyHonorChart(
+                points: points,
+                chartMax: chartMax,
+                chartDomain: chartDomain,
+                axisLabel: axisLabel
+            )
+
+            VStack(spacing: 0) {
+                ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
+                    HStack(spacing: 10) {
+                        Text(member.name)
+                            .font(.system(size: 15, weight: .semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(Fmt.thousands(member.total))
+                            .font(.system(size: 15, weight: .semibold))
+                            .monospacedDigit()
+                    }
+                    .padding(.vertical, 7)
+                    if index != members.count - 1 {
+                        Divider()
+                    }
+                }
+            }
+
+            Text("由「点点」生成")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(20)
+        .frame(width: 390, alignment: .leading)
+        .background(Color(uiColor: .systemGroupedBackground))
+    }
+}
+
+// MARK: - 分享图片（截图核对用）
+
+/// 仅用于 CI 截图核对：把分享图片的内容直接铺在屏幕上。
+struct FamilyShareCardDemo: View {
+    @StateObject private var model = FamilyDetailModel(family: FamilyDetailModel.demoFamily)
+
+    var body: some View {
+        ScrollView {
+            FamilyShareCard(
+                familyName: model.currentFamily.name,
+                rangeLabel: model.rangeLabel,
+                totalText: Fmt.thousands(model.rangeTotal),
+                points: model.chartPoints,
+                chartMax: model.chartMax,
+                chartDomain: model.chartDomain,
+                axisLabel: { model.axisLabel(for: $0) },
+                members: model.memberTotals
+            )
+            .padding(24)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .task { await model.load() }
     }
 }
 
