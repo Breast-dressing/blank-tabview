@@ -92,6 +92,11 @@ jobs:
           xcrun simctl io booted screenshot "build/shot-family.png"
           echo "shot family done"
           xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoFamily -demoShare 2>&1 | tee build/launch-share.txt
+          sleep 9
+          xcrun simctl io booted screenshot "build/shot-share.png"
+          echo "shot share done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
           xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoRank 2>&1 | tee build/launch-rank.txt
           sleep 9
           xcrun simctl io booted screenshot "build/shot-rank.png"
