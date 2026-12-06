@@ -15,7 +15,6 @@ struct FamilyDetailView: View {
         DetailScroll {
             FamilyHonorSection(model: model)
             membersCard
-            if model.belowCount > 0 { belowCard }
 
             if model.loading {
                 StateNotice(title: "正在读取家族成员…", progress: true)
@@ -27,7 +26,26 @@ struct FamilyDetailView: View {
         }
         .navigationTitle(model.currentFamily.name.isEmpty ? "家族详情" : model.currentFamily.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                // 导入 HAR：解析逻辑暂未接入。
+                Button {
+                } label: {
+                    Image(systemName: "plus")
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: shareText) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+            }
+        }
         .task { await model.load() }
+    }
+
+    private var shareText: String {
+        let family = model.currentFamily
+        return "\(family.name) · 总荣誉值 \(model.honorText)"
     }
 
     private var membersCard: some View {
@@ -36,29 +54,23 @@ struct FamilyDetailView: View {
                 Text("成员")
                     .font(.system(size: 16, weight: .semibold))
                 Spacer()
-                NavigationLink(value: ProfileDestination.memberList(model.currentFamily)) {
-                    HStack(spacing: 2) {
-                        Text("查看全部")
-                        Image(systemName: "chevron.right")
-                    }
+                Text("\(model.currentFamily.memberCount)名")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
             }
 
-            if model.topMembers.isEmpty {
+            if model.displayMembers.isEmpty {
                 Text(model.loading ? "正在读取成员…" : "暂无成员数据")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 0) {
-                    ForEach(model.topMembers) { member in
+                    ForEach(model.displayMembers) { member in
                         NavigationLink(value: ProfileDestination.member(member.itemId)) {
                             MemberSimpleRow(member: member)
                         }
                         .buttonStyle(.plain)
-                        if member.itemId != model.topMembers.last?.itemId {
+                        if member.itemId != model.displayMembers.last?.itemId {
                             Divider().padding(.leading, 44)
                         }
                     }
@@ -66,53 +78,17 @@ struct FamilyDetailView: View {
             }
         }
     }
-
-    private var belowCard: some View {
-        InfoCard {
-            HStack {
-                Text("待提升成员")
-                    .font(.system(size: 16, weight: .semibold))
-                Text("\(model.belowCount) 人")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-
-            VStack(spacing: 0) {
-                ForEach(model.belowThreshold) { member in
-                    HStack(spacing: 10) {
-                        AvatarCircle(urlString: member.pic, size: 32)
-                        Text(member.title)
-                            .font(.system(size: 13, weight: .medium))
-                            .lineLimit(1)
-                        Spacer()
-                        Text("荣誉 \(member.honor)")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                        Plate(text: "未达标", filled: true)
-                    }
-                    .padding(.vertical, 7)
-                }
-            }
-
-            if model.belowCount > 3 {
-                Button(model.expanded ? "收起" : "展开全部") {
-                    model.expanded.toggle()
-                }
-                .font(.system(size: 12))
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
-            }
-        }
-    }
 }
 
 // MARK: - 荣誉值贡献（页面内直接铺开）
 
-/// 家族名 + 本日荣誉值 + 展示时间 + 圆点图表 + 三张统计卡，不套卡片。
+/// 家族名 + 区间荣誉值 + 展示时间 + 圆点图表 + 三张统计卡，不套卡片。
 struct FamilyHonorSection: View {
     @ObservedObject var model: FamilyDetailModel
     @State private var editingRange = false
+    @State private var editingTarget = false
+    @State private var targetDraft = ""
+    @AppStorage("familyHonorTarget") private var honorTarget = 10_000
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -123,6 +99,9 @@ struct FamilyHonorSection: View {
         .sheet(isPresented: $editingRange) {
             rangeEditor
         }
+        .sheet(isPresented: $editingTarget) {
+            targetEditor
+        }
     }
 
     private var header: some View {
@@ -132,9 +111,25 @@ struct FamilyHonorSection: View {
                     .font(.system(size: 17, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                HStack(alignment: .top, spacing: 10) {
-                    headerStat("本日荣誉值", Fmt.thousands(model.todayTotal))
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(Fmt.thousands(model.rangeTotal))荣誉值")
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Button {
+                        targetDraft = String(Int(honorTarget))
+                        editingTarget = true
+                    } label: {
+                        Text("目标\(Fmt.thousands(honorTarget))荣誉值")
+                            .font(.system(size: 10))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
                 }
+                .layoutPriority(1)
             }
 
             Button {
@@ -150,21 +145,6 @@ struct FamilyHonorSection: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private func headerStat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Text(value)
-                .font(.system(size: 12, weight: .semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .layoutPriority(1)
     }
 
     /// 图表下方并排的三张统计卡。
@@ -205,6 +185,29 @@ struct FamilyHonorSection: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { editingRange = false }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    /// 点击目标后弹出：设置目标荣誉值。
+    private var targetEditor: some View {
+        NavigationStack {
+            Form {
+                TextField("目标荣誉值", text: $targetDraft)
+                    .keyboardType(.numberPad)
+            }
+            .navigationTitle("目标荣誉值")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") {
+                        if let value = Int(targetDraft), value > 0 {
+                            honorTarget = value
+                        }
+                        editingTarget = false
+                    }
                 }
             }
         }
@@ -262,15 +265,12 @@ struct FamilyHonorSection: View {
             AxisMarks(values: model.chartPoints.map(\.date)) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(Color(uiColor: .systemGray5))
-            }
-            AxisMarks(values: model.axisDates) { value in
-                AxisValueLabel {
-                    if let date = value.as(Date.self) {
-                        Text(model.axisLabel(for: date))
-                            .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                AxisValueLabel(
+                    format: .dateTime.month(.twoDigits).day(.twoDigits),
+                    centered: true
+                )
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
             }
         }
         .frame(height: 170)

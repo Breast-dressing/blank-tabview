@@ -220,8 +220,8 @@ final class FamilyDetailModel: ObservableObject {
 
     private static let demoMembers: [Member] = [
         demoMember("d1", "书欣的小尾巴", "V87", "128460"),
-        demoMember("d2", "栀子不加糖", "V72", "96210"),
-        demoMember("d3", "阿栀", "V65", "73400"),
+        demoMember("d2", "柚子不加糖", "V72", "96210"),
+        demoMember("d3", "阿柚", "V65", "73400"),
         demoMember("d4", "晚风", "V31", "4820"),
         demoMember("d5", "半糖去冰", "V12", "320")
     ]
