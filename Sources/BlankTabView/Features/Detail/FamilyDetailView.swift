@@ -34,6 +34,7 @@ struct FamilyDetailView: View {
                     Image(systemName: "plus")
                 }
             }
+            ToolbarSpacer(.fixed)
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: shareText) {
                     Image(systemName: "square.and.arrow.up")
@@ -262,15 +263,16 @@ struct FamilyHonorSection: View {
         .chartYAxis(.hidden)
         .chartXScale(domain: model.chartDomain)
         .chartXAxis {
-            AxisMarks(values: model.chartPoints.map(\.date)) { _ in
+            AxisMarks(values: model.chartPoints.map(\.date)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(Color(uiColor: .systemGray5))
-                AxisValueLabel(
-                    format: .dateTime.month(.twoDigits).day(.twoDigits),
-                    centered: true
-                )
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
+                AxisValueLabel(centered: true) {
+                    if let date = value.as(Date.self) {
+                        Text(model.axisLabel(for: date))
+                            .font(.system(size: 9))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .frame(height: 170)

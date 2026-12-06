@@ -170,6 +170,12 @@ final class FamilyDetailModel: ObservableObject {
         return peak > 0 ? peak * 1.12 : 1_000
     }
 
+    /// X 轴刻度文案：月/日，两位数字。
+    func axisLabel(for date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+        return String(format: "%02d/%02d", parts.month ?? 0, parts.day ?? 0)
+    }
+
     private static func slashDay(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.month, .day], from: date)
         return "\(parts.month ?? 0)/\(parts.day ?? 0)"
