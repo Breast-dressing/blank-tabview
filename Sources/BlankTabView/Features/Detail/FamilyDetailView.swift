@@ -359,7 +359,8 @@ struct FamilyHonorChart: View {
             }
             // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
             AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
-                AxisValueLabel(centered: true) {
+                // collisionResolution: .disabled —— 关闭边缘自动内缩，最后一个刻度才能正中对齐竖线。
+                AxisValueLabel(centered: true, collisionResolution: .disabled) {
                     if let date = value.as(Date.self) {
                         Text(axisLabel(date.addingTimeInterval(43_200)))
                             .font(.system(size: 9))
