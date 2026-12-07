@@ -70,6 +70,7 @@ final class FamilyDetailModel: ObservableObject {
     static let demoFamily = Family(
         id: "demo-family",
         name: "石榴裙",
+        leader: "书欣的小尾巴",
         sign: "每天多攒一点荣誉值",
         honor: "1,284,600",
         rank: "12",
@@ -198,6 +199,18 @@ final class FamilyDetailModel: ObservableObject {
     /// 当前展示时间范围内的荣誉值总和。
     var rangeTotal: Double {
         chartPoints.reduce(0) { $0 + $1.total }
+    }
+
+    /// 分享图第二行：族长。
+    var shareLeaderText: String {
+        let name = currentFamily.leader.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "族长：\(name.isEmpty ? "--" : name)"
+    }
+
+    /// 分享图第二行：PK 胜场。
+    var sharePKText: String {
+        let wins = currentFamily.pkWin.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "PK：\(wins.isEmpty ? "--" : wins)"
     }
 
     /// 分享图上的累计荣誉值：纯数字，不带千分位。
