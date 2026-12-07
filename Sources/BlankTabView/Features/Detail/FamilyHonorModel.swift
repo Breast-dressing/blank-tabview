@@ -70,12 +70,12 @@ final class FamilyDetailModel: ObservableObject {
     static let demoFamily = Family(
         id: "demo-family",
         name: "石榴裙",
+        leader: "书欣的小尾巴",
         sign: "每天多攒一点荣誉值",
         honor: "1,284,600",
         rank: "12",
         pkWin: "98",
-        members: "36",
-        leader: "书欣的小尾巴"
+        members: "36"
     )
 
     private var isDemo: Bool {
