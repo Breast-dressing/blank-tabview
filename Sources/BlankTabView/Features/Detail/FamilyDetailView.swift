@@ -18,9 +18,19 @@ struct FamilyDetailView: View {
 
     /// 页面标题（.title 一行）完全滚出可视区所需的位移：上内边距 8 + 标题行高 34。
     private let titleHideOffset: CGFloat = 42
+    /// 图片还没渲染好时的兜底分享内容（文本文件）。
+    private let fallbackShareURL: URL
 
     init(family: Family) {
         _model = StateObject(wrappedValue: FamilyDetailModel(family: family))
+        fallbackShareURL = Self.makeTextShare("\(family.name) · 家族荣誉")
+    }
+
+    /// 把兜底文本写成临时文件，保证分享入口从第一帧起就有内容、按钮不会中途换一个。
+    private static func makeTextShare(_ text: String) -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("family-honor.txt")
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+        return url
     }
 
     var body: some View {
@@ -63,15 +73,10 @@ struct FamilyDetailView: View {
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
-                // 分享：优先分享按当前展示范围渲染的图片，渲染未就绪时退回文本。
-                if let shareURL {
-                    ShareLink(item: shareURL) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                } else {
-                    ShareLink(item: shareText) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
+                // 分享：优先分享按当前展示范围渲染的图片。
+                // 始终只保留一个 ShareLink、内容固定为 URL，避免换分支导致工具栏按钮被重建、凭空闪一次按压效果。
+                ShareLink(item: shareURL ?? fallbackShareURL) {
+                    Image(systemName: "square.and.arrow.up")
                 }
             }
         }
@@ -89,11 +94,6 @@ struct FamilyDetailView: View {
         .onChange(of: model.memberTotals) { _, _ in
             renderShareImage()
         }
-    }
-
-    private var shareText: String {
-        let family = model.currentFamily
-        return "\(family.name) · 总荣誉值 \(model.honorText)"
     }
 
     /// 把「家族名 + 累计荣誉值 + 日期范围 + 每位成员区间荣誉值」渲染成一张 PNG 供分享。
@@ -445,16 +445,20 @@ struct FamilyShareCard: View {
                 spacing: 10
             ) {
                 ForEach(members) { member in
+                    // 名字过长时先省略名字；数值固定占满自身宽度，不省略、不缩小、不被名字压到。
                     HStack(spacing: 6) {
                         Text(member.name)
                             .font(.caption)
                             .fontWeight(.semibold)
                             .lineLimit(1)
-                        Spacer(minLength: 4)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Text(String(Int(member.total.rounded())))
                             .font(.caption)
                             .fontWeight(.semibold)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                 }
             }
