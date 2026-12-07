@@ -286,7 +286,32 @@ final class FamilyDetailModel: ObservableObject {
         demoMember("d2", "柚子不加糖", "V72", "96210"),
         demoMember("d3", "阿柚", "V65", "73400"),
         demoMember("d4", "晚风", "V31", "4820"),
-        demoMember("d5", "半糖去冰", "V12", "320")
+        demoMember("d5", "半糖去冰", "V12", "320"),
+        demoMember("d6", "小鹿乱撞", "V58", "58300"),
+        demoMember("d7", "橘子汽水", "V44", "41200"),
+        demoMember("d8", "云朵收藏家", "V39", "35600"),
+        demoMember("d9", "桃桃乌龙", "V35", "30150"),
+        demoMember("d10", "不吃香菜", "V33", "27800"),
+        demoMember("d11", "咸鱼翻身", "V29", "22400"),
+        demoMember("d12", "夏至未至", "V27", "19800"),
+        demoMember("d13", "苏打水", "V24", "16300"),
+        demoMember("d14", "阿喵", "V22", "14200"),
+        demoMember("d15", "一颗糖", "V20", "12600"),
+        demoMember("d16", "米粒", "V18", "10800"),
+        demoMember("d17", "卷卷", "V17", "9700"),
+        demoMember("d18", "木木", "V16", "8600"),
+        demoMember("d19", "南风知我意", "V15", "7800"),
+        demoMember("d20", "甜筒", "V14", "6900"),
+        demoMember("d21", "布丁", "V13", "6100"),
+        demoMember("d22", "七喜", "V12", "5400"),
+        demoMember("d23", "小满", "V11", "4700"),
+        demoMember("d24", "慢慢", "V10", "4100"),
+        demoMember("d25", "星星泡饭", "V9", "3500"),
+        demoMember("d26", "鹿鹿", "V8", "2900"),
+        demoMember("d27", "阿呆", "V7", "2300"),
+        demoMember("d28", "小饼干", "V6", "1700"),
+        demoMember("d29", "糯米团", "V5", "1100"),
+        demoMember("d30", "月球背面", "V4", "260")
     ]
 
     private static func demoMember(_ id: String, _ title: String, _ medal: String, _ honor: String) -> Member {
