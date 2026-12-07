@@ -85,7 +85,7 @@ struct FamilyDetailView: View {
         return "\(family.name) · 总荣誉值 \(model.honorText)"
     }
 
-    /// 把「家族名 + 展示时间 + 同款图表 + 每位成员区间荣誉值」渲染成一张 PNG 供分享。
+    /// 把「家族名 + 完整日期范围 + 累计荣誉值 + 每位成员区间荣誉值」渲染成一张 PNG 供分享。
     @MainActor private func renderShareImage() {
         guard !model.chartPoints.isEmpty else {
             shareURL = nil
@@ -93,12 +93,8 @@ struct FamilyDetailView: View {
         }
         let card = FamilyShareCard(
             familyName: model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name,
-            rangeLabel: model.rangeLabel,
-            totalText: Fmt.thousands(model.rangeTotal),
-            points: model.chartPoints,
-            chartMax: model.chartMax,
-            chartDomain: model.chartDomain,
-            axisLabel: { model.axisLabel(for: $0) },
+            rangeLabel: model.shareRangeLabel,
+            totalText: model.rangeTotalText,
             members: model.memberTotals
         )
         let renderer = ImageRenderer(content: card)
@@ -384,31 +380,24 @@ struct FamilyHonorChart: View {
 
 // MARK: - 分享图片
 
-/// 分享卡片：家族名 + 展示时间范围 + 同款图表 + 每位成员的区间荣誉值。
+/// 分享卡片：家族名 + 完整日期范围 + 累计荣誉值 + 每位成员的区间荣誉值。
 struct FamilyShareCard: View {
     var familyName: String
     var rangeLabel: String
     var totalText: String
-    var points: [FamilyDayPoint]
-    var chartMax: Double
-    var chartDomain: ClosedRange<Date>
-    var axisLabel: (Date) -> String
     var members: [FamilyMemberTotal]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(familyName)
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .lineLimit(1)
-                    Text(rangeLabel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(familyName)
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .lineLimit(1)
+                Text(rangeLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
                     Text(totalText)
                         .font(.title3)
                         .fontWeight(.semibold)
@@ -417,14 +406,8 @@ struct FamilyShareCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                .padding(.top, 2)
             }
-
-            FamilyHonorChart(
-                points: points,
-                chartMax: chartMax,
-                chartDomain: chartDomain,
-                axisLabel: axisLabel
-            )
 
             // 成员：一行两名，不加分隔线。
             LazyVGrid(
@@ -442,7 +425,7 @@ struct FamilyShareCard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
-                        Text(Fmt.thousands(member.total))
+                        Text(String(Int(member.total.rounded())))
                             .font(.system(size: 15, weight: .semibold))
                             .monospacedDigit()
                     }
@@ -469,12 +452,8 @@ struct FamilyShareCardDemo: View {
         ScrollView {
             FamilyShareCard(
                 familyName: model.currentFamily.name,
-                rangeLabel: model.rangeLabel,
-                totalText: Fmt.thousands(model.rangeTotal),
-                points: model.chartPoints,
-                chartMax: model.chartMax,
-                chartDomain: model.chartDomain,
-                axisLabel: { model.axisLabel(for: $0) },
+                rangeLabel: model.shareRangeLabel,
+                totalText: model.rangeTotalText,
                 members: model.memberTotals
             )
             .padding(24)
