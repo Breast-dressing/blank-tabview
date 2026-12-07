@@ -413,7 +413,7 @@ struct FamilyShareCard: View {
                         .font(.title3)
                         .fontWeight(.semibold)
                         .monospacedDigit()
-                    Text("区间荣誉值")
+                    Text("累计荣誉值")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
