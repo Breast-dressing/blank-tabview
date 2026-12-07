@@ -179,51 +179,52 @@ struct FamilyHonorSection: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 10) {
+            // 标题下面那行直接跟展示时间。
+            VStack(alignment: .leading, spacing: 4) {
                 Text(model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name)
                     .font(.title)
                     .fontWeight(.bold)
                     .lineLimit(1)
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(Fmt.thousands(model.rangeTotal))
-                            .font(.title3)
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text("荣誉值")
-                            .font(.footnote)
-                    }
-                    Button {
-                        targetDraft = String(Int(honorTarget))
-                        editingTarget = true
-                    } label: {
-                        Text("目标\(Fmt.thousands(honorTarget))荣誉值")
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .layoutPriority(1)
-            }
 
-            Button {
-                editingRange = true
-            } label: {
-                HStack(spacing: 3) {
-                    Text(model.rangeLabel)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
+                Button {
+                    editingRange = true
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(model.rangeLabel)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(Fmt.thousands(model.rangeTotal))
+                        .font(.title3)
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("荣誉值")
+                        .font(.footnote)
+                }
+                Button {
+                    targetDraft = String(Int(honorTarget))
+                    editingTarget = true
+                } label: {
+                    Text("目标\(Fmt.thousands(honorTarget))荣誉值")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+            }
+            .layoutPriority(1)
         }
     }
 
