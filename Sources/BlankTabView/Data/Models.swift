@@ -5,6 +5,8 @@ import Foundation
 struct Family: Codable, Identifiable, Hashable, Sendable {
     var id: String = ""
     var name: String = ""
+    /// 族长昵称（家族详情里的「族长」条目，取不到时为空）。
+    var leader: String = ""
     var avatar: String = ""
     var sign: String = ""
     var honor: String = "0"
@@ -17,7 +19,7 @@ struct Family: Codable, Identifiable, Hashable, Sendable {
     var memberCount: Int { Int(members.filter(\.isNumber)) ?? 0 }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, avatar, sign, honor, rank, pkWin, members, weekHonor, rawUrl
+        case id, name, leader, avatar, sign, honor, rank, pkWin, members, weekHonor, rawUrl
     }
 
     init() {}
@@ -25,6 +27,7 @@ struct Family: Codable, Identifiable, Hashable, Sendable {
     init(
         id: String,
         name: String,
+        leader: String = "",
         avatar: String = "",
         sign: String = "",
         honor: String = "0",
@@ -36,6 +39,7 @@ struct Family: Codable, Identifiable, Hashable, Sendable {
     ) {
         self.id = id
         self.name = name
+        self.leader = leader
         self.avatar = avatar
         self.sign = sign
         self.honor = honor
@@ -50,6 +54,7 @@ struct Family: Codable, Identifiable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        leader = try c.decodeIfPresent(String.self, forKey: .leader) ?? ""
         avatar = try c.decodeIfPresent(String.self, forKey: .avatar) ?? ""
         sign = try c.decodeIfPresent(String.self, forKey: .sign) ?? ""
         honor = Self.nonEmpty(try c.decodeIfPresent(String.self, forKey: .honor), "0")
