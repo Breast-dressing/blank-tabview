@@ -450,7 +450,6 @@ struct FamilyShareCard: View {
                             .font(.caption)
                             .fontWeight(.semibold)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
                         Text(String(Int(member.total.rounded())))
                             .font(.caption)
