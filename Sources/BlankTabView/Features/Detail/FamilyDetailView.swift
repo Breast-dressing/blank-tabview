@@ -315,14 +315,12 @@ struct FamilyHonorChart: View {
     /// 图表高度。
     var height: CGFloat = 170
 
-    /// 需要标日期的刻度（值整体左移半天，落回刻度线正上方）。
-    private var labelDates: [Date] {
-        points.enumerated()
-            .filter { index, _ in
-                guard let labelStride else { return index == 0 }
-                return index % labelStride == 0
-            }
-            .map { $0.element.date.addingTimeInterval(-43_200) }
+    /// 该刻度是否显示日期：`labelStride` 为 nil 时只显示第一天。
+    /// 刻度值必须保留全部日期，只把文字留空——少给 value 会让 Charts 按更长的间隔重算刻度和居中位置。
+    private func showsLabel(at day: Date) -> Bool {
+        guard let index = points.firstIndex(where: { abs($0.date.timeIntervalSince(day)) < 60 }) else { return false }
+        guard let labelStride else { return index == 0 }
+        return index % labelStride == 0
     }
 
     var body: some View {
@@ -378,14 +376,16 @@ struct FamilyHonorChart: View {
             }
             // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
             // 最后一个刻度的标签会被 Charts 挤向左侧（右侧没有下一天可居中），实测约 7.5pt，这里补回。
-            AxisMarks(values: labelDates) { value in
+            AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
                 AxisValueLabel(centered: true) {
                     if let date = value.as(Date.self) {
                         let day = date.addingTimeInterval(43_200)
-                        Text(axisLabel(day))
-                            .font(.system(size: axisFontSize))
-                            .foregroundStyle(.secondary)
-                            .offset(x: isLastDay(day) ? 7.5 : 0)
+                        if showsLabel(at: day) {
+                            Text(axisLabel(day))
+                                .font(.system(size: axisFontSize))
+                                .foregroundStyle(.secondary)
+                                .offset(x: isLastDay(day) ? 7.5 : 0)
+                        }
                     }
                 }
             }
