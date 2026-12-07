@@ -397,12 +397,12 @@ struct FamilyShareCard: View {
                 Text(rangeLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(totalText)
                         .font(.title3)
                         .fontWeight(.semibold)
                         .monospacedDigit()
-                    Text("累计荣誉值")
+                    Text("荣誉值")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -431,10 +431,6 @@ struct FamilyShareCard: View {
                     }
                 }
             }
-
-            Text("由「点点」生成")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
         }
         .padding(20)
         .frame(width: 390, alignment: .leading)
