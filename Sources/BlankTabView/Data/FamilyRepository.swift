@@ -170,6 +170,7 @@ final class FamilyRepository: @unchecked Sendable {
         if avatar.isEmpty { avatar = QqApi.str(data["Pic"]) }
 
         var honor = ""
+        var leader = ""
         var rank = "--"
         var pkWin = "--"
         var memberCount = "0"
@@ -178,7 +179,9 @@ final class FamilyRepository: @unchecked Sendable {
         for item in (primary.isEmpty ? nested : primary) {
             let desc = QqApi.str(item["Desc"])
             let title = QqApi.str(item["Title"]).trimmingCharacters(in: .whitespacesAndNewlines)
-            if desc.contains("总荣誉") {
+            if desc.contains("族长") {
+                leader = title
+            } else if desc.contains("总荣誉") {
                 honor = title
             } else if desc.contains("周排名") {
                 rank = title.isEmpty ? "--" : title
@@ -192,6 +195,7 @@ final class FamilyRepository: @unchecked Sendable {
         return Family(
             id: familyId,
             name: name,
+            leader: leader,
             avatar: avatar.replacingOccurrences(of: "http://", with: "https://"),
             sign: QqApi.str(data["Announcement"]),
             honor: honor,
@@ -212,6 +216,7 @@ final class FamilyRepository: @unchecked Sendable {
         }
         if fresh.avatar.isEmpty == false { out.avatar = fresh.avatar }
         if fresh.sign.isEmpty == false { out.sign = fresh.sign }
+        if fresh.leader.isEmpty == false { out.leader = fresh.leader }
         if hasHonor(fresh) || out.honor.isEmpty { out.honor = fresh.honor }
         if fresh.rank != "--" || out.rank == "--" { out.rank = fresh.rank }
         if fresh.pkWin != "--" || out.pkWin == "--" { out.pkWin = fresh.pkWin }
