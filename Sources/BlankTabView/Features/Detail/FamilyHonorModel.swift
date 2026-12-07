@@ -189,10 +189,19 @@ final class FamilyDetailModel: ObservableObject {
         return "\(head) – \(Self.slashDay(range.end))"
     }
 
+    /// 分享图上的时间范围：完整日期，如 2025.11.30至2025.12.07。
+    var shareRangeLabel: String {
+        let range = displayRange
+        return "\(Self.dotDay(range.start))至\(Self.dotDay(range.end))"
+    }
+
     /// 当前展示时间范围内的荣誉值总和。
     var rangeTotal: Double {
         chartPoints.reduce(0) { $0 + $1.total }
     }
+
+    /// 分享图上的累计荣誉值：纯数字，不带千分位。
+    var rangeTotalText: String { String(Int(rangeTotal.rounded())) }
 
     /// 相邻两天的间隔。
     var chartGap: TimeInterval { 86_400 }
@@ -222,6 +231,11 @@ final class FamilyDetailModel: ObservableObject {
     private static func slashDay(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.month, .day], from: date)
         return "\(parts.month ?? 0)/\(parts.day ?? 0)"
+    }
+
+    private static func dotDay(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d.%02d.%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     /// 不达标：荣誉值 < 500，按荣誉升序。
