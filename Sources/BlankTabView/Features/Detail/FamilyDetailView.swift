@@ -95,6 +95,10 @@ struct FamilyDetailView: View {
             familyName: model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name,
             rangeLabel: model.shareRangeLabel,
             totalText: model.rangeTotalText,
+            points: model.chartPoints,
+            chartMax: model.chartMax,
+            chartDomain: model.chartDomain,
+            axisLabel: { model.axisLabel(for: $0) },
             members: model.memberTotals
         )
         let renderer = ImageRenderer(content: card)
@@ -302,6 +306,24 @@ struct FamilyHonorChart: View {
     var chartMax: Double
     var chartDomain: ClosedRange<Date>
     var axisLabel: (Date) -> String
+    /// 日期标签的间隔天数：3 表示第 1、4、7 天各标一次；nil 表示只标第一天。
+    var labelStride: Int? = 3
+    /// 圆点直径。
+    var markerSize: CGFloat = 9
+    /// 刻度日期字号。
+    var axisFontSize: CGFloat = 9
+    /// 图表高度。
+    var height: CGFloat = 170
+
+    /// 需要标日期的刻度（值整体左移半天，落回刻度线正上方）。
+    private var labelDates: [Date] {
+        points.enumerated()
+            .filter { index, _ in
+                guard let labelStride else { return index == 0 }
+                return index % labelStride == 0
+            }
+            .map { $0.element.date.addingTimeInterval(-43_200) }
+    }
 
     var body: some View {
         Chart {
@@ -330,7 +352,7 @@ struct FamilyHonorChart: View {
                 .symbol {
                     Circle()
                         .fill(Color.primary)
-                        .frame(width: 9, height: 9)
+                        .frame(width: markerSize, height: markerSize)
                 }
 
                 PointMark(
@@ -342,7 +364,7 @@ struct FamilyHonorChart: View {
                     Circle()
                         .strokeBorder(Color.primary, lineWidth: 1.5)
                         .background(Circle().fill(Color(uiColor: .systemGroupedBackground)))
-                        .frame(width: 9, height: 9)
+                        .frame(width: markerSize, height: markerSize)
                 }
             }
         }
@@ -356,19 +378,19 @@ struct FamilyHonorChart: View {
             }
             // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
             // 最后一个刻度的标签会被 Charts 挤向左侧（右侧没有下一天可居中），实测约 7.5pt，这里补回。
-            AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
+            AxisMarks(values: labelDates) { value in
                 AxisValueLabel(centered: true) {
                     if let date = value.as(Date.self) {
                         let day = date.addingTimeInterval(43_200)
                         Text(axisLabel(day))
-                            .font(.system(size: 9))
+                            .font(.system(size: axisFontSize))
                             .foregroundStyle(.secondary)
                             .offset(x: isLastDay(day) ? 7.5 : 0)
                     }
                 }
             }
         }
-        .frame(height: 170)
+        .frame(height: height)
     }
 
     /// 是否是最后一个刻度（只给最后一个标签做位置补偿）。
@@ -380,33 +402,53 @@ struct FamilyHonorChart: View {
 
 // MARK: - 分享图片
 
-/// 分享卡片：家族名 + 完整日期范围 + 累计荣誉值 + 每位成员的区间荣誉值。
+/// 分享卡片：家族名 + 完整日期范围 + 累计荣誉值 + 右上角缩略图表 + 每位成员的区间荣誉值。
 struct FamilyShareCard: View {
     var familyName: String
     var rangeLabel: String
     var totalText: String
+    var points: [FamilyDayPoint]
+    var chartMax: Double
+    var chartDomain: ClosedRange<Date>
+    var axisLabel: (Date) -> String
     var members: [FamilyMemberTotal]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(familyName)
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .lineLimit(1)
-                Text(rangeLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(totalText)
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                    Text("荣誉值")
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(familyName)
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(rangeLabel)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(totalText)
+                            .font(.title3)
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                        Text("荣誉值")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 2)
                 }
-                .padding(.top, 2)
+                Spacer(minLength: 4)
+                // 右上角缩略图表：只标第一天的刻度日期。
+                FamilyHonorChart(
+                    points: points,
+                    chartMax: chartMax,
+                    chartDomain: chartDomain,
+                    axisLabel: axisLabel,
+                    labelStride: nil,
+                    markerSize: 5,
+                    axisFontSize: 7,
+                    height: 78
+                )
+                .frame(width: 132)
             }
 
             // 成员：一行两名，不加分隔线。
@@ -450,6 +492,10 @@ struct FamilyShareCardDemo: View {
                 familyName: model.currentFamily.name,
                 rangeLabel: model.shareRangeLabel,
                 totalText: model.rangeTotalText,
+                points: model.chartPoints,
+                chartMax: model.chartMax,
+                chartDomain: model.chartDomain,
+                axisLabel: { model.axisLabel(for: $0) },
                 members: model.memberTotals
             )
             .padding(24)
