@@ -1,6 +1,7 @@
 import Charts
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 // MARK: - View
 
@@ -12,6 +13,8 @@ struct FamilyDetailView: View {
     @State private var showsBarTitle = false
     /// 分享用的荣誉图片（按当前展示范围渲染）。
     @State private var shareURL: URL?
+    /// 是否正在选择要导入的文件。
+    @State private var isImportingFile = false
 
     /// 页面标题（.title 一行）完全滚出可视区所需的位移：上内边距 8 + 标题行高 34。
     private let titleHideOffset: CGFloat = 42
@@ -51,8 +54,9 @@ struct FamilyDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                // 导入 HAR：解析逻辑暂未接入。
+                // 导入文件：解析逻辑待后续添加。
                 Button {
+                    isImportingFile = true
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -70,6 +74,13 @@ struct FamilyDetailView: View {
                     }
                 }
             }
+        }
+        .fileImporter(
+            isPresented: $isImportingFile,
+            allowedContentTypes: [.data],
+            allowsMultipleSelection: false
+        ) { _ in
+            // 文件解析逻辑待后续添加。
         }
         .task {
             await model.load()
@@ -438,12 +449,14 @@ struct FamilyShareCard: View {
                 ForEach(members) { member in
                     HStack(spacing: 6) {
                         Text(member.name)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.body)
+                            .fontWeight(.semibold)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
                         Text(String(Int(member.total.rounded())))
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.body)
+                            .fontWeight(.semibold)
                             .monospacedDigit()
                     }
                 }
