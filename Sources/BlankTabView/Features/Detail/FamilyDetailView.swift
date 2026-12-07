@@ -96,7 +96,7 @@ struct FamilyDetailView: View {
         return "\(family.name) · 总荣誉值 \(model.honorText)"
     }
 
-    /// 把「家族名 + 累计荣誉值（RYZ）+ 日期范围 + 右上角缩略图表 + 每位成员区间荣誉值」渲染成一张 PNG 供分享。
+    /// 把「家族名 + 累计荣誉值 + 日期范围 + 每位成员区间荣誉值」渲染成一张 PNG 供分享。
     @MainActor private func renderShareImage() {
         guard !model.chartPoints.isEmpty else {
             shareURL = nil
@@ -106,10 +106,6 @@ struct FamilyDetailView: View {
             familyName: model.currentFamily.name.isEmpty ? "家族" : model.currentFamily.name,
             rangeLabel: model.shareRangeLabel,
             totalText: model.rangeTotalText,
-            points: model.chartPoints,
-            chartMax: model.chartMax,
-            chartDomain: model.chartDomain,
-            axisLabel: { model.axisLabel(for: $0) },
             members: model.memberTotals
         )
         let renderer = ImageRenderer(content: card)
@@ -311,28 +307,24 @@ struct FamilyHonorSection: View {
 // MARK: - 圆点图表
 
 /// 实心圆=当天最终荣誉值，空心圆=当天付费荣誉值，两圆之间用线段相连。
-/// 页面埋点只有一处实现，分享图不再画图。
+/// 只在家族详情页使用。
 struct FamilyHonorChart: View {
     var points: [FamilyDayPoint]
     var chartMax: Double
     var chartDomain: ClosedRange<Date>
     var axisLabel: (Date) -> String
-    /// 日期标签的间隔天数：3 表示第 1、4、7 天各标一次；nil 表示只标第一天。
-    var labelStride: Int? = 3
-    /// 圆点直径。
-    var markerSize: CGFloat = 9
-    /// 刻度日期字号。
-    var axisFontSize: CGFloat = 9
-    /// 是否显示刻度日期（网格线始终保留）。
-    var showsAxisLabels = true
-    /// 图表高度，nil 表示填满外层给的高度。
-    var height: CGFloat? = 170
 
-    /// 该刻度是否显示日期：`labelStride` 为 nil 时只显示第一天。
+    /// 图表的固定尺寸口径。
+    private let markerSize: CGFloat = 9
+    private let axisFontSize: CGFloat = 9
+    private let chartHeight: CGFloat = 170
+    /// 日期标签的间隔天数：3 表示第 1、4、7 天各标一次。
+    private let labelStride = 3
+
+    /// 该刻度是否显示日期。
     /// 刻度值必须保留全部日期，只把文字留空——少给 value 会让 Charts 按更长的间隔重算刻度和居中位置。
     private func showsLabel(at day: Date) -> Bool {
         guard let index = points.firstIndex(where: { abs($0.date.timeIntervalSince(day)) < 60 }) else { return false }
-        guard let labelStride else { return index == 0 }
         return index % labelStride == 0
     }
 
@@ -389,23 +381,21 @@ struct FamilyHonorChart: View {
             }
             // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
             // 最后一个刻度的标签会被 Charts 挤向左侧（右侧没有下一天可居中），实测约 7.5pt，这里补回。
-            if showsAxisLabels {
-                AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
-                    AxisValueLabel(centered: true) {
-                        if let date = value.as(Date.self) {
-                            let day = date.addingTimeInterval(43_200)
-                            if showsLabel(at: day) {
-                                Text(axisLabel(day))
-                                    .font(.system(size: axisFontSize))
-                                    .foregroundStyle(.secondary)
-                                    .offset(x: isLastDay(day) ? 7.5 : 0)
-                            }
+            AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
+                AxisValueLabel(centered: true) {
+                    if let date = value.as(Date.self) {
+                        let day = date.addingTimeInterval(43_200)
+                        if showsLabel(at: day) {
+                            Text(axisLabel(day))
+                                .font(.system(size: axisFontSize))
+                                .foregroundStyle(.secondary)
+                                .offset(x: isLastDay(day) ? 7.5 : 0)
                         }
                     }
                 }
             }
         }
-        .frame(height: height)
+        .frame(height: chartHeight)
     }
 
     /// 是否是最后一个刻度（只给最后一个标签做位置补偿）。
@@ -417,15 +407,11 @@ struct FamilyHonorChart: View {
 
 // MARK: - 分享图片
 
-/// 分享卡片：家族名 + 累计荣誉值（RYZ）+ 日期范围 + 右上角缩略图表 + 每位成员的区间荣誉值。
+/// 分享卡片：家族名 + 累计荣誉值 + 日期范围 + 每位成员的区间荣誉值。
 struct FamilyShareCard: View {
     var familyName: String
     var rangeLabel: String
     var totalText: String
-    var points: [FamilyDayPoint]
-    var chartMax: Double
-    var chartDomain: ClosedRange<Date>
-    var axisLabel: (Date) -> String
     var members: [FamilyMemberTotal]
 
     var body: some View {
@@ -440,31 +426,14 @@ struct FamilyShareCard: View {
                         .font(.title3)
                         .fontWeight(.semibold)
                         .monospacedDigit()
-                    Text("RYZ")
+                    Text("荣誉值")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
                 Text(rangeLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            // 右上角缩略图表：宽 132pt，高度跟随左侧信息块（顶对齐家族名、底对齐日期行）。
-            .padding(.trailing, 144)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .topTrailing) {
-                FamilyHonorChart(
-                    points: points,
-                    chartMax: chartMax,
-                    chartDomain: chartDomain,
-                    axisLabel: axisLabel,
-                    labelStride: nil,
-                    markerSize: 5,
-                    axisFontSize: 7,
-                    showsAxisLabels: false,
-                    height: nil
-                )
-                .frame(width: 132)
-            }
 
             // 成员：一行两名，不加分隔线。
             LazyVGrid(
@@ -478,13 +447,13 @@ struct FamilyShareCard: View {
                 ForEach(members) { member in
                     HStack(spacing: 6) {
                         Text(member.name)
-                            .font(.body)
+                            .font(.caption)
                             .fontWeight(.semibold)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
                         Text(String(Int(member.total.rounded())))
-                            .font(.body)
+                            .font(.caption)
                             .fontWeight(.semibold)
                             .monospacedDigit()
                     }
@@ -509,10 +478,6 @@ struct FamilyShareCardDemo: View {
                 familyName: model.currentFamily.name,
                 rangeLabel: model.shareRangeLabel,
                 totalText: model.rangeTotalText,
-                points: model.chartPoints,
-                chartMax: model.chartMax,
-                chartDomain: model.chartDomain,
-                axisLabel: { model.axisLabel(for: $0) },
                 members: model.memberTotals
             )
             .padding(24)
