@@ -187,7 +187,7 @@ final class WebDAVClient: @unchecked Sendable {
 }
 
 /// 解析 WebDAV multistatus XML。只抓取本项目需要的字段。
-private final class WebDAVMultistatusParser: NSObject, XMLParserDelegate {
+final class WebDAVMultistatusParser: NSObject, XMLParserDelegate {
     struct RawEntry {
         var href = ""
         var name = ""

@@ -41,4 +41,42 @@ final class MediaTests: XCTestCase {
         )
         XCTAssertEqual(MediaImageSource.asset("demo-poster-1").cacheKey, "asset::demo-poster-1")
     }
+
+    func testWebDAVMultistatusParser() {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <d:multistatus xmlns:d="DAV:">
+          <d:response>
+            <d:href>/dav/</d:href>
+            <d:propstat><d:prop>
+              <d:resourcetype><d:collection/></d:resourcetype>
+            </d:prop></d:propstat>
+          </d:response>
+          <d:response>
+            <d:href>/dav/Movie.2023.mkv</d:href>
+            <d:propstat><d:prop>
+              <d:getcontentlength>123456</d:getcontentlength>
+              <d:getlastmodified>2026-12-23T10:00:00Z</d:getlastmodified>
+              <d:resourcetype/>
+            </d:prop></d:propstat>
+          </d:response>
+          <d:response>
+            <d:href>/dav/Media/</d:href>
+            <d:propstat><d:prop>
+              <d:displayname>Media</d:displayname>
+              <d:resourcetype><d:collection/></d:resourcetype>
+            </d:prop></d:propstat>
+          </d:response>
+        </d:multistatus>
+        """
+        let entries = WebDAVMultistatusParser(data: Data(xml.utf8)).parse()
+        XCTAssertEqual(entries.count, 3)
+        XCTAssertEqual(entries[0].href, "/dav/")
+        XCTAssertTrue(entries[0].isDirectory)
+        XCTAssertEqual(entries[1].size, 123456)
+        XCTAssertFalse(entries[1].isDirectory)
+        XCTAssertNotNil(entries[1].modifiedAt)
+        XCTAssertEqual(entries[2].name, "Media")
+        XCTAssertTrue(entries[2].isDirectory)
+    }
 }
