@@ -131,3 +131,12 @@ Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、
 - 「我的」页与详情页的真实数据需要 QQ 音乐登录态（家族链接 + 成员 enc_uin）；CI 只保证编译与单测，不联网联调。
 - 家族详情里的 HAR 导入与分享图、成员详情里的巅峰制作人/乐迷灯牌/星光发电站、荣誉记录页不在本次详情页范围内，可直接复用现有仓库层后续补上。
 - 无签名 IPA 只能用于越狱设备、模拟器侧安装或重签名后使用，不能直接装到未越狱真机。
+
+## CI 截图
+
+`ui-screenshot.yml` 通过启动参数驱动模拟器截图，媒体库新增以下演示入口：
+
+- `-demoVideo`、`-demoMusic`、`-demoPhotos`：三个媒体标签页（配内置演示素材）。
+- `-demoVideoDetail`、`-demoNowPlaying`、`-demoPhotoViewer`：影视详情、正在播放、全屏图片查看器。
+- `-demoSources`、`-demoAddSource`：媒体源管理与添加 WebDAV / 系统文件夹表单。
+- `-demoProfile`：带数据的「我的」页，用于核对近 7 天荣誉柱状图。
