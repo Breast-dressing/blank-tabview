@@ -52,6 +52,11 @@ jobs:
             echo "shot $tab done"
           done
           xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoProfile 2>&1 | tee build/launch-profile-data.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-profile-data.png
+          echo "shot profile data done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
           xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoSkin 2>&1 | tee build/launch-sheet.txt
           sleep 9
           xcrun simctl io booted screenshot "build/shot-sheet.png"

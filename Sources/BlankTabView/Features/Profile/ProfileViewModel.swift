@@ -18,6 +18,11 @@ final class ProfileViewModel: ObservableObject {
     private var refreshedFamilyStats = false
 
     func load(force: Bool = false) async {
+        // 仅用于 CI 截图与 SwiftUI 图表核对：填充一套完整的「我的」页演示数据。
+        if ProcessInfo.processInfo.arguments.contains("-demoProfile") {
+            loadDemo()
+            return
+        }
         await refreshFamilyStatsIfNeeded(force: force)
         families = services.families.families
 
@@ -70,6 +75,92 @@ final class ProfileViewModel: ObservableObject {
             honorGroups = services.honors.groupsOf(fallback.title)
             self.error = error.localizedDescription
         }
+        loading = false
+    }
+
+    /// 演示数据：票据卡、近 7 天图表、乐迷值与荣誉记录都有内容。
+    private func loadDemo() {
+        families = [
+            Family(
+                id: "demo-family",
+                name: "石榴裙",
+                leader: "书欣的小尾巴",
+                honor: "1,284,600",
+                rank: "12",
+                pkWin: "98",
+                members: "36"
+            )
+        ]
+
+        let member = Member(
+            itemId: "demo-member",
+            title: "书欣的小尾巴",
+            medal: "V87",
+            fanBadge: "NO.0128",
+            honor: "128460",
+            artistName: "虞书欣",
+            familyId: "demo-family"
+        )
+        var metrics = MemberMetrics(member: member, familyName: "石榴裙")
+        metrics.weekRank = 12
+        metrics.monthRank = 8
+        metrics.weekTabName = "周榜"
+        metrics.monthTabName = "月榜"
+        metrics.rankScheme = "https://i2.y.qq.com/n3/medal?medal_id=3069960&enc_uin=demo-member"
+        metrics.skinMedalId = "3069960"
+        metrics.skinMedalName = "虞书欣的乐迷"
+        metrics.skinMedalScheme = metrics.rankScheme
+        metrics.skinCount = 9
+        metrics.medalDesc = "24"
+        metrics.fan = FanMedal(
+            name: "乐迷值",
+            levelText: "V87",
+            alias: "传奇乐迷",
+            rankTitle: "乐迷榜",
+            rankDesc: "第 12 名",
+            current: 50546,
+            upper: 60000
+        )
+        metrics.dailyHonor = [1260, 3480, 2150, 4620, 5180, 3860, 6140]
+        metrics.hasHonorData = true
+        self.metrics = metrics
+        self.memberId = member.itemId
+
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let samples: [(String, Double, Int)] = [
+            ("每日听歌", 1260, 0),
+            ("分享歌曲", 320, 0),
+            ("每日听歌", 980, -1),
+            ("邀请新用户", 520, -1),
+            ("每日听歌", 660, -2)
+        ]
+        var grouped: [String: [HonorRecord]] = [:]
+        for (index, sample) in samples.enumerated() {
+            guard let day = calendar.date(byAdding: .day, value: sample.2, to: today) else { continue }
+            let date = formatter.string(from: day.addingTimeInterval(43_200))
+            let record = HonorRecord(
+                id: "demo-\(index)",
+                taskName: sample.0,
+                date: date,
+                value: "\(Int(sample.1))"
+            )
+            grouped[Fmt.dateKey(date), default: []].append(record)
+        }
+        honorGroups = grouped.map { key, records in
+            HonorDayGroup(
+                dateKey: key,
+                records: records,
+                total: records.reduce(0) { $0 + $1.valueNumber },
+                timestamp: records.compactMap { Fmt.parseHonorDate($0.date) }.first
+            )
+        }
+        .sorted { ($0.timestamp ?? .distantPast) > ($1.timestamp ?? .distantPast) }
+
+        error = nil
         loading = false
     }
 
