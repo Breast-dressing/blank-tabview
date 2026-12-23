@@ -40,7 +40,7 @@ final class MediaFolderAccess {
     }
 
     /// 从文件选择器拿到的 URL 创建可持久化的书签。
-    static func bookmark(for url: URL) throws -> Data {
+    nonisolated static func bookmark(for url: URL) throws -> Data {
         let accessed = url.startAccessingSecurityScopedResource()
         defer {
             if accessed { url.stopAccessingSecurityScopedResource() }

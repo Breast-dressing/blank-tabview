@@ -1,0 +1,17 @@
+name: Runner Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: probe available macOS runner and Xcode
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - name: Show runner and Xcode versions
+        run: |
+          sw_vers
+          ls -1 /Applications | grep -i xcode || true
+          xcodebuild -version || true
+          xcrun --sdk iphonesimulator --show-sdk-version || true
