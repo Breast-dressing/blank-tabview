@@ -12,7 +12,7 @@ enum MediaImageSource: Hashable, Sendable {
             return "asset::" + name
         case .local(let path):
             return "local::" + path
-        case .remote(let url, let connectionId):
+        case .remote(let url, connectionId: let connectionId):
             return "remote::" + url + "::" + (connectionId?.uuidString ?? "")
         }
     }

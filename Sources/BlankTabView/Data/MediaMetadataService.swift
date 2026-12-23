@@ -41,8 +41,9 @@ enum MediaMetadataService {
 
     static func lookup(for item: MediaItem) async -> VideoMetadata? {
         let parsed = parse(name: item.name)
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
         guard !parsed.title.isEmpty,
-              let encoded = parsed.title.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else {
+              let encoded = parsed.title.addingPercentEncoding(withAllowedCharacters: allowed) else {
             return nil
         }
 

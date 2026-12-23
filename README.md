@@ -1,4 +1,4 @@
-# 三页 · TabView 示例（含「我的」页业务逻辑与详情页）
+# 点点 · TabView + 媒体库（含「我的」页业务逻辑与详情页）
 
 SwiftUI 工程：`TabView` 三页（首页、我的、搜索），每页顶部左侧显示标题；「我的」页标题下方是一个带圆形凸起的**异形圆角卡片**（无阴影，用底色与留白做层次）。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。
 
@@ -6,6 +6,9 @@ SwiftUI 工程：`TabView` 三页（首页、我的、搜索），每页顶部�
 | --- | --- | --- |
 | 首页 | `Pages/HomePage.swift` | 左上角标题“首页”，其余空白 |
 | 我的 | `Pages/ProfilePage.swift` | 左上角标题“我的” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情 |
+| 视频 | `Features/Media/VideoLibraryView.swift` | 影视首页、详情页与 AVKit 播放，自动匹配海报 / 简介 / 评分 |
+| 音乐 | `Features/Media/MusicLibraryView.swift` | 专辑、歌曲列表、迷你播放器与正在播放页 |
+| 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 | 搜索 | `Pages/SearchPage.swift` | 左上角标题“搜索”，其余空白 |
 
 - 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
@@ -53,6 +56,42 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 详情页同样零阴影，卡片用 `Components/ProfileKit.swift` 的 `InfoCard`（统一圆角 + 底色）。
 
+## 媒体库（网盘 / NAS）
+
+新增三条媒体标签页，扫描并展示连接的网盘、NAS 或系统文件夹中的视频、音频、图片。
+
+| 能力 | 文件 |
+| --- | --- |
+| 媒体源 / 媒体条目 / 预设 | `Data/MediaModels.swift` |
+| 凭据（Keychain） | `Data/MediaCredentialStore.swift` |
+| WebDAV 客户端（PROPFIND） | `Data/WebDAVClient.swift` |
+| 递归扫描（WebDAV / 系统文件夹） | `Data/MediaScanner.swift`、`Data/MediaFolderAccess` |
+| 自动扫描、自动匹配与持久化 | `Data/MediaHub.swift`、`Data/MediaLibraryStore.swift` |
+| 影视元数据（Cinemeta） | `Data/MediaMetadataService.swift` |
+| 本地音频标签（AVFoundation） | `Data/MediaAudioMetadata.swift` |
+| 图片缓存与播放 | `Data/MediaLibraryStore.swift`、`Data/MediaPlayback.swift` |
+| 页面 | `Features/Media/` |
+
+- **连接方式**：WebDAV 预设包含群晖、威联通、TrueNAS、Nextcloud / ownCloud、坚果云与 AList（可在 AList 中挂载百度网盘、阿里云盘、夸克网盘、115）；系统「文件」选择器支持 iCloud Drive、OneDrive、Google Drive，以及在「文件」App 中连接过的 SMB 共享（NAS / Windows / Mac）。
+- **自动扫描**：添加连接后自动扫描一次；App 启动时在后台刷新 30 分钟内未更新的媒体源；也可在「媒体源」页手动扫描全部。
+- **自动匹配**：视频文件名会清洗出片名 / 年份 / 季集并查询 Cinemeta 获取海报、简介、评分、类型；本地音频读取标题、艺人、专辑、时长与内嵌封面；WebDAV 音频读取文件标签。
+- **登录信息**：WebDAV 密码只存 Keychain；索引文件存 Application Support，图片缓存存 Caches。
+- **媒体源管理**：三个媒体页右上角的驱动器按钮打开「媒体源」页，可添加、删除连接并查看扫描进度。
+
+> 说明：百度 / 阿里 / 夸克等网盘的官方直连接口需要开发者应用与 OAuth，本项目通过 AList / WebDAV 聚合网关或系统文件提供方访问；SMB 也由系统「文件」App 连接后选择文件夹。项目内没有引入第三方开源库。
+
+## 图表
+
+原 Swift Charts 的使用已完全移除，改用纯 SwiftUI 绘制：
+
+| 原位置 | 原实现 | 现实现 |
+| --- | --- | --- |
+| 「我的」页 → 近 7 天荣誉 | `ProfileDetailSection` 的 `BarMark` 柱状图 | `Components/SwiftUICharts.swift` 的 `HonorBarChart` |
+| 家族详情 → 荣誉值贡献 | `FamilyHonorChart` 的 `LineMark` + `PointMark` 圆点折线图 | `HonorDotLineChart` |
+| `Components/ProfileKitCharts.swift` | `DailyBars` 的 `BarMark` | `SwiftUIMiniBars` |
+
+三者的数据来源和展示条件保持不变，只替换了绘制方式。
+
 ## 构建
 
 CI 由 [ios-ci-workflows](https://github.com/wenjinliuu/ios-ci-workflows) 的约定驱动：`.ios-ci.yml` 是唯一配置源，`.github/workflows/build-test.yml` 是薄入口，具体命令在 `ci/build.sh`。
@@ -61,7 +100,7 @@ CI 由 [ios-ci-workflows](https://github.com/wenjinliuu/ios-ci-workflows) 的约
 - 工具链：`/Applications/Xcode_27.2.app`，iOS 27.2 SDK，模拟器 iPhone 18 Pro (iOS 27.2)
 - 工程：XcodeGen 2.46.0 生成 `BlankTabView.xcodeproj`（`.xcodeproj` 不提交）
 - 产物：Release、**无签名** `BlankTabView-unsigned.ipa`，上传到 Actions artifact `unsigned-ipa` 与 Release `unsigned-ipa`（构建日志在 Release `ci-logs`）
-- 测试：32 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析
+- 测试：45 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析，以及媒体类型识别、文件名解析与图片缓存键
 
 本地不需要 Mac；改代码 push 后读 Actions 的 Build & Test 报告。
 
@@ -77,8 +116,11 @@ Sources/BlankTabView/
   App/                           # 入口、AppTab、RootTabView
   Components/                    # PageTitle、PageScaffold、ProfileCard、ProfileKit
   Data/                          # 模型、存储、签名、HTTP、接口、仓库、指标服务
+    Media*.swift, WebDAVClient.swift # 网盘 / NAS 连接、扫描、元数据与播放
   Features/Profile/              # 状态机、票据卡、图表与记录、设置页、路由
   Features/Detail/               # 排行榜、勋章馆、模块、皮肤（含系列与 sheet）、家族、成员
+  Features/Media/                # 视频、音乐、图片页与媒体源管理
+  Resources/DemoMedia.xcassets/  # CI 截图与演示模式用的海报 / 封面 / 照片
   Pages/                         # 首页 / 我的 / 搜索
 Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、SSR、荣誉、模型、详情层
 ```

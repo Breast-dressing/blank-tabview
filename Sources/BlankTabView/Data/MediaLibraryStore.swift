@@ -72,7 +72,7 @@ enum MediaImageStore {
             return nil
         case .local(let path):
             return nil
-        case .remote(let urlString, let connectionId):
+        case .remote(let urlString, connectionId: let connectionId):
             let key = MediaImageSource.remote(urlString, connectionId: connectionId).cacheKey
             let disk = diskURL(for: key)
             if let data = try? Data(contentsOf: disk), let image = UIImage(data: data) {
