@@ -20,7 +20,7 @@ struct RootTabView: View {
             Tab(AppTab.photos.title, systemImage: AppTab.photos.systemImage, value: .photos) {
                 PhotoLibraryView()
             }
-            Tab(value: AppTab.search, role: .prominent) {
+            Tab(value: AppTab.search, role: .search) {
                 SearchPage()
             } label: {
                 Label(AppTab.search.title, systemImage: AppTab.search.systemImage)

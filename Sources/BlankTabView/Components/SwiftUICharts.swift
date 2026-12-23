@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 /// 近 7 天荣誉柱状图：纯 SwiftUI 绘制，替代原来的 Swift Charts `BarMark`。
@@ -6,15 +7,24 @@ struct HonorBarChart: View {
     let labels: [String]
     var height: CGFloat = 140
 
-    private var maxValue: Double { max(values.max() ?? 0, 1) }
+    private var axisMax: Double {
+        let raw = values.max() ?? 0
+        guard raw > 0 else { return 3 }
+        let step = Self.niceStep(raw / 3)
+        let maxTick = step * 3
+        // 兜底：避免极端数据出现柱高超过坐标轴。
+        return max(maxTick, raw)
+    }
 
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .top, spacing: 6) {
                 VStack(alignment: .trailing) {
-                    Text(axisText(maxValue))
+                    Text(axisText(axisMax))
                     Spacer(minLength: 0)
-                    Text(axisText(maxValue / 2))
+                    Text(axisText(axisMax * 2 / 3))
+                    Spacer(minLength: 0)
+                    Text(axisText(axisMax / 3))
                     Spacer(minLength: 0)
                     Text("0")
                 }
@@ -25,6 +35,8 @@ struct HonorBarChart: View {
                 GeometryReader { proxy in
                     ZStack(alignment: .bottomLeading) {
                         VStack(spacing: 0) {
+                            gridLine
+                            Spacer(minLength: 0)
                             gridLine
                             Spacer(minLength: 0)
                             gridLine
@@ -68,8 +80,8 @@ struct HonorBarChart: View {
     }
 
     private func barHeight(value: Double, total: CGFloat) -> CGFloat {
-        guard total > 0, maxValue > 0 else { return 0 }
-        return max(2, total * CGFloat(value / maxValue))
+        guard total > 0, axisMax > 0 else { return 0 }
+        return max(2, total * CGFloat(value / axisMax))
     }
 
     private func axisText(_ value: Double) -> String {
@@ -84,9 +96,30 @@ struct HonorBarChart: View {
             }
             .joined(separator: "，")
     }
+
+    /// 让坐标轴上限落在 1 / 2 / 2.5 / 5 × 10^n 的刻度上，接近系统 Charts 的自动刻度。
+    private static func niceStep(_ raw: Double) -> Double {
+        guard raw > 0 else { return 1 }
+        let exponent = floor(log10(raw))
+        let fraction = raw / pow(10, exponent)
+        let nice: Double
+        if fraction <= 1 {
+            nice = 1
+        } else if fraction <= 2 {
+            nice = 2
+        } else if fraction <= 2.5 {
+            nice = 2.5
+        } else if fraction <= 5 {
+            nice = 5
+        } else {
+            nice = 10
+        }
+        return nice * pow(10, exponent)
+    }
 }
 
-/// 家族页的圆点折线图：实心圆 = 当天总荣誉，空心圆 = 当天付费荣誉。
+/// 家族页的圆点折线图：实心圆 = 当天总荣誉，空心圆 = 当天付费荣誉，
+/// 同一天的实心 / 空心圆之间用竖线相连。
 /// 纯 SwiftUI `Canvas` 实现，替代原来的 Swift Charts `LineMark` / `PointMark`。
 struct HonorDotLineChart: View {
     let dates: [Date]
@@ -120,24 +153,16 @@ struct HonorDotLineChart: View {
                         )
                     }
 
-                    // 总荣誉与付费荣誉两条折线。
-                    for values in [totals, paid] {
-                        var path = Path()
-                        var started = false
-                        for (index, value) in values.enumerated() where index < dates.count {
-                            let point = CGPoint(
-                                x: xPosition(dates[index], width: canvasSize.width),
-                                y: yPosition(value, plotHeight: plotHeight)
-                            )
-                            if started {
-                                path.addLine(to: point)
-                            } else {
-                                path.move(to: point)
-                                started = true
-                            }
-                        }
+                    // 同一天的实心 / 空心圆之间用竖线相连（与原 Charts 的系列绘制一致）。
+                    for (index, date) in dates.enumerated() where index < totals.count {
+                        let x = xPosition(date, width: canvasSize.width)
+                        let total = totals[index]
+                        let paidValue = index < paid.count ? paid[index] : 0
+                        var stem = Path()
+                        stem.move(to: CGPoint(x: x, y: yPosition(paidValue, plotHeight: plotHeight)))
+                        stem.addLine(to: CGPoint(x: x, y: yPosition(total, plotHeight: plotHeight)))
                         context.stroke(
-                            path,
+                            stem,
                             with: .color(Color.primary),
                             style: StrokeStyle(lineWidth: 1.2)
                         )
