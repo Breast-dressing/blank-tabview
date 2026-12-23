@@ -207,7 +207,7 @@ final class WebDAVMultistatusParser: NSObject, XMLParserDelegate {
     }
 
     func parse() -> [RawEntry] {
-        guard let parser = XMLParser(data: data) else { return [] }
+        let parser = XMLParser(data: data)
         parser.delegate = self
         parser.shouldProcessNamespaces = false
         parser.shouldResolveExternalEntities = false

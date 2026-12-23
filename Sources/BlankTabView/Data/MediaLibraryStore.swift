@@ -68,9 +68,7 @@ enum MediaImageStore {
     static func image(for source: MediaImageSource) async -> UIImage? {
         if let hit = cachedImage(for: source) { return hit }
         switch source {
-        case .asset(let name):
-            return nil
-        case .local(let path):
+        case .asset, .local:
             return nil
         case .remote(let urlString, connectionId: let connectionId):
             let key = MediaImageSource.remote(urlString, connectionId: connectionId).cacheKey
