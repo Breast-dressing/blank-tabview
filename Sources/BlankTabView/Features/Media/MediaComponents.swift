@@ -114,7 +114,7 @@ struct MediaEmptyState: View {
 
 enum MediaFormat {
     static func duration(_ seconds: Double?) -> String {
-        guard let seconds, seconds.isFinite, seconds > 0 else { return "--:--" }
+        guard let seconds, seconds.isFinite, seconds >= 0 else { return "--:--" }
         let total = Int(seconds.rounded())
         let minutes = total / 60
         let secs = total % 60

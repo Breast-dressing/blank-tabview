@@ -72,10 +72,10 @@ enum MediaDemo {
              "demo-poster-4", nil, ["科幻", "灾难", "冒险"], "173.0", nil),
             ("最后生还者", "最后生还者.S01E05.1080p.WEB-DL.x264.mkv", "2023", 9.0,
              "文明崩塌二十年后，乔尔护送艾莉横跨美国，在废墟之上建立一段超越血缘的羁绊。",
-             "demo-poster-5", "demo-backdrop-4", ["末日", "剧情", "冒险"], "1102.0", "最后生还者"),
+             "demo-poster-5", "demo-backdrop-4", ["末日", "剧情", "冒险"], "55.0", "最后生还者"),
             ("怪奇物语", "怪奇物语.S04E09.2160p.NF.WEB-DL.mkv", "2022", 8.7,
              "霍金斯小镇的孩子们再次集结，面对来自颠倒世界的新威胁。",
-             "demo-poster-6", nil, ["科幻", "悬疑", "惊悚"], "1444.0", "怪奇物语")
+             "demo-poster-6", nil, ["科幻", "悬疑", "惊悚"], "48.0", "怪奇物语")
         ]
 
         for (index, spec) in specs.enumerated() {
@@ -93,7 +93,8 @@ enum MediaDemo {
             item.posterAssetName = spec.5
             item.backdropAssetName = spec.6
             item.genres = spec.7
-            item.duration = Double(spec.8)
+            // 演示数据里写的是分钟，MediaItem.duration 统一按秒保存。
+            item.duration = (Double(spec.8) ?? 0) * 60
             item.showTitle = spec.9
             if spec.9 != nil {
                 item.season = 1

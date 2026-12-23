@@ -348,8 +348,10 @@ struct VideoDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                if let show = item.subtitle {
-                    Text(show)
+                if let showTitle = item.showTitle,
+                   let season = item.season,
+                   let episode = item.episode {
+                    Text("\(showTitle) · 第\(season)季 第\(episode)集")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
