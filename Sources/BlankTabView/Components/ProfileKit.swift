@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// 详情页通用卡面：统一圆角、无阴影。

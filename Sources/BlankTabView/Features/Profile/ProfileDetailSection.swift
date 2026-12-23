@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// 卡片下方的原生内容：近 7 天荣誉柱状图 + 乐迷值进度 + 荣誉记录列表。
@@ -32,26 +31,11 @@ struct ProfileDetailSection: View {
                 }
 
                 if metrics.hasHonorData {
-                    Chart(Array(0..<metrics.dailyHonor.count), id: \.self) { index in
-                        BarMark(
-                            x: .value("日期", label(at: index)),
-                            y: .value("荣誉值", metrics.dailyHonor[index])
-                        )
-                        .foregroundStyle(Color.accentColor)
-                        .cornerRadius(4)
-                    }
-                    .chartXAxis {
-                        AxisMarks { _ in
-                            AxisValueLabel().font(.system(size: 10))
-                        }
-                    }
-                    .chartYAxis {
-                        AxisMarks(position: .leading) { _ in
-                            AxisGridLine()
-                            AxisValueLabel().font(.system(size: 10))
-                        }
-                    }
-                    .frame(height: 140)
+                    HonorBarChart(
+                        values: metrics.dailyHonor,
+                        labels: metrics.dailyHonor.indices.map { label(at: $0) },
+                        height: 140
+                    )
                 } else {
                     Text("还没有导入荣誉记录，导入后这里会按天汇总。")
                         .font(.system(size: 12))

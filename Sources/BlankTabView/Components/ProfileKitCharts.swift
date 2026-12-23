@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// 近 N 天荣誉柱状图。
@@ -21,18 +20,7 @@ struct DailyBars: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Chart(points) { point in
-                BarMark(
-                    x: .value("日", point.index),
-                    y: .value("荣誉", point.value)
-                )
-                .foregroundStyle(Color.accentColor.opacity(0.8))
-                .cornerRadius(3)
-            }
-            .chartYScale(domain: 0...maxValue)
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .frame(height: height)
+            SwiftUIMiniBars(values: values, height: height)
 
             if !labels.isEmpty {
                 HStack(spacing: 0) {

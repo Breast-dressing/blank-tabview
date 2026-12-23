@@ -2,12 +2,12 @@ import XCTest
 @testable import BlankTabView
 
 final class AppTabTests: XCTestCase {
-    func testThreeTabsInOrder() {
-        XCTAssertEqual(AppTab.allCases, [.home, .profile, .search])
+    func testSixTabsInOrder() {
+        XCTAssertEqual(AppTab.allCases, [.home, .profile, .video, .music, .photos, .search])
     }
 
     func testTitles() {
-        XCTAssertEqual(AppTab.allCases.map(\.title), ["首页", "我的", "搜索"])
+        XCTAssertEqual(AppTab.allCases.map(\.title), ["首页", "我的", "视频", "音乐", "图片", "搜索"])
     }
 
     func testSystemImagesAreDistinct() {
@@ -16,6 +16,6 @@ final class AppTabTests: XCTestCase {
     }
 
     func testRawValuesAreStable() {
-        XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["home", "profile", "search"])
+        XCTAssertEqual(AppTab.allCases.map(\.rawValue), ["home", "profile", "video", "music", "photos", "search"])
     }
 }

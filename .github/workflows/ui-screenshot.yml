@@ -57,6 +57,41 @@ jobs:
           xcrun simctl io booted screenshot build/shot-profile-data.png
           echo "shot profile data done"
           xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoVideo 2>&1 | tee build/launch-video.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-video.png
+          echo "shot video done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic 2>&1 | tee build/launch-music.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-music.png
+          echo "shot music done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab photos -demoPhotos 2>&1 | tee build/launch-photos.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-photos.png
+          echo "shot photos done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoVideo -demoVideoDetail 2>&1 | tee build/launch-videodetail.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-video-detail.png
+          echo "shot video detail done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoNowPlaying 2>&1 | tee build/launch-nowplaying.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-music-player.png
+          echo "shot music player done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab photos -demoPhotos -demoPhotoViewer 2>&1 | tee build/launch-photoviewer.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-photo-viewer.png
+          echo "shot photo viewer done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoSources 2>&1 | tee build/launch-sources.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-sources.png
+          echo "shot sources done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
           xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoSkin 2>&1 | tee build/launch-sheet.txt
           sleep 9
           xcrun simctl io booted screenshot "build/shot-sheet.png"

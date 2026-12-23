@@ -1,9 +1,12 @@
 import Foundation
 
-/// TabView 的三个页面：首页、我的、搜索。
+/// TabView 的页面：首页、我的、视频、音乐、图片、搜索。
 enum AppTab: String, CaseIterable, Identifiable {
     case home
     case profile
+    case video
+    case music
+    case photos
     case search
 
     var id: String { rawValue }
@@ -12,6 +15,9 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "首页"
         case .profile: "我的"
+        case .video: "视频"
+        case .music: "音乐"
+        case .photos: "图片"
         case .search: "搜索"
         }
     }
@@ -20,6 +26,9 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house"
         case .profile: "person"
+        case .video: "play.rectangle"
+        case .music: "music.note"
+        case .photos: "photo.on.rectangle"
         case .search: "magnifyingglass"
         }
     }

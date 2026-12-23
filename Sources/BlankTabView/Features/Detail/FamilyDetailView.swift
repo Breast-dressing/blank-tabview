@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -321,87 +320,19 @@ struct FamilyHonorChart: View {
     /// 日期标签的间隔天数：3 表示第 1、4、7 天各标一次。
     private let labelStride = 3
 
-    /// 该刻度是否显示日期。
-    /// 刻度值必须保留全部日期，只把文字留空——少给 value 会让 Charts 按更长的间隔重算刻度和居中位置。
-    private func showsLabel(at day: Date) -> Bool {
-        guard let index = points.firstIndex(where: { abs($0.date.timeIntervalSince(day)) < 60 }) else { return false }
-        return index % labelStride == 0
-    }
-
     var body: some View {
-        Chart {
-            ForEach(points) { point in
-                LineMark(
-                    x: .value("时间", point.date),
-                    y: .value("付费荣誉值", point.paid),
-                    series: .value("段", point.index)
-                )
-                .foregroundStyle(Color.primary)
-                .lineStyle(StrokeStyle(lineWidth: 1.2))
-
-                LineMark(
-                    x: .value("时间", point.date),
-                    y: .value("荣誉值", point.total),
-                    series: .value("段", point.index)
-                )
-                .foregroundStyle(Color.primary)
-                .lineStyle(StrokeStyle(lineWidth: 1.2))
-
-                PointMark(
-                    x: .value("时间", point.date),
-                    y: .value("荣誉值", point.total)
-                )
-                .foregroundStyle(Color.primary)
-                .symbol {
-                    Circle()
-                        .fill(Color.primary)
-                        .frame(width: markerSize, height: markerSize)
-                }
-
-                PointMark(
-                    x: .value("时间", point.date),
-                    y: .value("付费荣誉值", point.paid)
-                )
-                .foregroundStyle(Color.primary)
-                .symbol {
-                    Circle()
-                        .strokeBorder(Color.primary, lineWidth: 1.5)
-                        .background(Circle().fill(Color(uiColor: .systemGroupedBackground)))
-                        .frame(width: markerSize, height: markerSize)
-                }
-            }
-        }
-        .chartYScale(domain: 0...chartMax)
-        .chartYAxis(.hidden)
-        .chartXScale(domain: chartDomain)
-        .chartXAxis {
-            AxisMarks(values: points.map(\.date)) { _ in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                    .foregroundStyle(Color(uiColor: .systemGray5))
-            }
-            // 标签值整体左移半天，落回刻度线正上方（日期轴默认按“一天区间”居中）。
-            // 最后一个刻度的标签会被 Charts 挤向左侧（右侧没有下一天可居中），实测约 7.5pt，这里补回。
-            AxisMarks(values: points.map { $0.date.addingTimeInterval(-43_200) }) { value in
-                AxisValueLabel(centered: true) {
-                    if let date = value.as(Date.self) {
-                        let day = date.addingTimeInterval(43_200)
-                        if showsLabel(at: day) {
-                            Text(axisLabel(day))
-                                .font(.system(size: axisFontSize))
-                                .foregroundStyle(.secondary)
-                                .offset(x: isLastDay(day) ? 7.5 : 0)
-                        }
-                    }
-                }
-            }
-        }
-        .frame(height: chartHeight)
-    }
-
-    /// 是否是最后一个刻度（只给最后一个标签做位置补偿）。
-    private func isLastDay(_ day: Date) -> Bool {
-        guard let last = points.last?.date else { return false }
-        return abs(day.timeIntervalSince(last)) < 60
+        HonorDotLineChart(
+            dates: points.map(\.date),
+            totals: points.map(\.total),
+            paid: points.map(\.paid),
+            chartMax: chartMax,
+            domain: chartDomain,
+            axisLabel: axisLabel,
+            labelStride: labelStride,
+            markerSize: markerSize,
+            axisFontSize: axisFontSize,
+            height: chartHeight
+        )
     }
 }
 

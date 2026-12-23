@@ -11,11 +11,24 @@ struct RootTabView: View {
             Tab(AppTab.profile.title, systemImage: AppTab.profile.systemImage, value: .profile) {
                 ProfilePage()
             }
+            Tab(AppTab.video.title, systemImage: AppTab.video.systemImage, value: .video) {
+                VideoLibraryView()
+            }
+            Tab(AppTab.music.title, systemImage: AppTab.music.systemImage, value: .music) {
+                MusicLibraryView()
+            }
+            Tab(AppTab.photos.title, systemImage: AppTab.photos.systemImage, value: .photos) {
+                PhotoLibraryView()
+            }
             Tab(value: AppTab.search, role: .prominent) {
                 SearchPage()
             } label: {
                 Label(AppTab.search.title, systemImage: AppTab.search.systemImage)
             }
+        }
+        // 仅用于 CI 截图核对：-demoSources 时直接展示媒体源管理页。
+        .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoSources"))) {
+            MediaSourcesView()
         }
         // 仅用于 CI 截图核对：-demoSkins 时直接展示乐迷皮肤页。
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoSkins"))) {
@@ -98,6 +111,9 @@ struct RootTabView: View {
                 seriesName: "系列 1",
                 demoLevels: Self.demoMedalLevels
             )
+        }
+        .task {
+            await MediaHub.shared.start()
         }
     }
 
