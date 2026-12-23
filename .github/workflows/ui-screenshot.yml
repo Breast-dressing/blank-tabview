@@ -92,6 +92,11 @@ jobs:
           xcrun simctl io booted screenshot build/shot-sources.png
           echo "shot sources done"
           xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoAddSource 2>&1 | tee build/launch-addsource.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-add-source.png
+          echo "shot add source done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
           xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoSkin 2>&1 | tee build/launch-sheet.txt
           sleep 9
           xcrun simctl io booted screenshot "build/shot-sheet.png"

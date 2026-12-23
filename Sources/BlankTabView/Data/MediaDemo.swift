@@ -10,7 +10,8 @@ enum MediaDemo {
         let arguments = ProcessInfo.processInfo.arguments
         let flags = [
             "-demoVideo", "-demoMusic", "-demoPhotos", "-demoSources",
-            "-demoVideoDetail", "-demoNowPlaying", "-demoPhotoViewer", "-demoMedia"
+            "-demoVideoDetail", "-demoNowPlaying", "-demoPhotoViewer", "-demoMedia",
+            "-demoAddSource"
         ]
         return flags.contains { arguments.contains($0) }
     }

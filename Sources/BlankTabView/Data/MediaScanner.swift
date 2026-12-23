@@ -25,7 +25,7 @@ final class MediaFolderAccess {
         var stale = false
         let url = try URL(
             resolvingBookmarkData: bookmark,
-            options: [.withSecurityScope, .withoutUI],
+            options: [.withoutUI],
             relativeTo: nil,
             bookmarkDataIsStale: &stale
         )
@@ -46,7 +46,7 @@ final class MediaFolderAccess {
             if accessed { url.stopAccessingSecurityScopedResource() }
         }
         return try url.bookmarkData(
-            options: [.withSecurityScope],
+            options: [.minimalBookmark],
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )

@@ -169,7 +169,7 @@ struct MediaConnectionEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var kind: MediaConnectionKind = .webdav
-    @State private var presetID = "custom"
+    @State private var presetID = ProcessInfo.processInfo.arguments.contains("-demoAddSource") ? "synology" : "custom"
     @State private var name = ""
     @State private var url = ""
     @State private var username = ""
@@ -217,6 +217,11 @@ struct MediaConnectionEditor: View {
         }
         .navigationTitle("添加媒体源")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if name.isEmpty, url.isEmpty, presetID != "custom" {
+                applyPreset(presetID)
+            }
+        }
         .onChange(of: presetID) { _, newValue in
             applyPreset(newValue)
         }

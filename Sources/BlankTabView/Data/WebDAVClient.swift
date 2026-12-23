@@ -33,7 +33,12 @@ final class WebDAVClient: @unchecked Sendable {
               let host = url.host, !host.isEmpty else {
             throw MediaSourceError("WebDAV 地址格式不正确，请填写 http:// 或 https:// 开头的完整地址")
         }
-        self.baseURL = url
+        // WebDAV 目录地址统一以 / 结尾，避免部分服务器对无斜杠路径返回重定向。
+        if text.hasSuffix("/") {
+            self.baseURL = url
+        } else {
+            self.baseURL = URL(string: text + "/") ?? url
+        }
 
         let stored = MediaCredentialStore.credentials(for: connection.id)
         self.username = stored?.username ?? connection.username

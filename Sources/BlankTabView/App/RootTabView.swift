@@ -30,6 +30,12 @@ struct RootTabView: View {
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoSources"))) {
             MediaSourcesView()
         }
+        // 仅用于 CI 截图核对：-demoAddSource 时直接展示添加媒体源表单。
+        .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoAddSource"))) {
+            NavigationStack {
+                MediaConnectionEditor()
+            }
+        }
         // 仅用于 CI 截图核对：-demoSkins 时直接展示乐迷皮肤页。
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoSkins"))) {
             NavigationStack {
