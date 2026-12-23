@@ -40,6 +40,7 @@ enum AppTab: String, CaseIterable, Identifiable {
            let tab = AppTab(rawValue: args[index + 1]) {
             return tab
         }
-        return .home
+        // 首页为空白占位，默认进入有内容的「我的」页。
+        return .profile
     }
 }

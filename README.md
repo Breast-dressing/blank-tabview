@@ -1,19 +1,19 @@
 # 点点 · TabView + 媒体库（含「我的」页业务逻辑与详情页）
 
-SwiftUI 工程：`TabView` 三页（首页、我的、搜索），每页顶部左侧显示标题；「我的」页标题下方是一个带圆形凸起的**异形圆角卡片**（无阴影，用底色与留白做层次）。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。
+SwiftUI 工程：`TabView` 六页（我的、视频、音乐、图片、首页、搜索），每页顶部左侧显示标题；「我的」页标题下方是一个带圆形凸起的**异形圆角卡片**（无阴影，用底色与留白做层次）。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。iPhone 原生 TabView 最多直接显示四个常规标签，因此「我的、视频、音乐、图片」直接可见，「首页、搜索」由系统收进「更多」；三个媒体标签全部直接可见，App 默认启动页为有内容的「我的」。
 
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
-| 首页 | `Pages/HomePage.swift` | 左上角标题“首页”，其余空白 |
 | 我的 | `Pages/ProfilePage.swift` | 左上角标题“我的” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情 |
 | 视频 | `Features/Media/VideoLibraryView.swift` | 影视首页、详情页与 AVKit 播放，自动匹配海报 / 简介 / 评分 |
 | 音乐 | `Features/Media/MusicLibraryView.swift` | 专辑、歌曲列表、迷你播放器与正在播放页 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
+| 首页 | `Pages/HomePage.swift` | 左上角标题“首页”，其余空白（位于「更多」） |
 | 搜索 | `Pages/SearchPage.swift` | 左上角标题“搜索”，其余空白 |
 
 - 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
 - 异形圆角卡片在 `Components/ProfileCard.swift`：`RoundedRectangle(cornerRadius: 28)` 与左上角一个圆形凸起同色填充、`compositingGroup()` 合成一个连续轮廓，凸起内放头像。几何参数集中在 `ProfileCardMetrics`。
-- Tab 定义集中在 `AppTab.swift`（标题、SF Symbol、顺序），`RootTabView.swift` 用 `Tab(title:systemImage:value:)` 挂进 `TabView`。
+- Tab 定义集中在 `AppTab.swift`（标题、SF Symbol、raw value 顺序），`RootTabView.swift` 用 `Tab(title:systemImage:value:)` 挂进 `TabView`；为保证三个媒体标签直接显示，`RootTabView` 的显示顺序是「我的、视频、音乐、图片、首页、搜索」。
 
 ## 「我的」页逻辑（从 Flutter 版全量搬迁）
 
@@ -59,6 +59,8 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 ## 媒体库（网盘 / NAS）
 
 新增三条媒体标签页，扫描并展示连接的网盘、NAS 或系统文件夹中的视频、音频、图片。
+
+三个媒体标签均为可见的一级标签；首页和搜索仍是空白占位，放在系统「更多」中。
 
 | 能力 | 文件 |
 | --- | --- |

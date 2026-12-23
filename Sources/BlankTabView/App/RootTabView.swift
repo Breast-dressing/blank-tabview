@@ -5,9 +5,6 @@ struct RootTabView: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            Tab(AppTab.home.title, systemImage: AppTab.home.systemImage, value: .home) {
-                HomePage()
-            }
             Tab(AppTab.profile.title, systemImage: AppTab.profile.systemImage, value: .profile) {
                 ProfilePage()
             }
@@ -20,7 +17,10 @@ struct RootTabView: View {
             Tab(AppTab.photos.title, systemImage: AppTab.photos.systemImage, value: .photos) {
                 PhotoLibraryView()
             }
-            Tab(value: AppTab.search, role: .search) {
+            Tab(AppTab.home.title, systemImage: AppTab.home.systemImage, value: .home) {
+                HomePage()
+            }
+            Tab(value: AppTab.search, role: .prominent) {
                 SearchPage()
             } label: {
                 Label(AppTab.search.title, systemImage: AppTab.search.systemImage)
