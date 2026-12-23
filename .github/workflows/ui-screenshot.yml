@@ -2,7 +2,7 @@ name: UI Screenshot
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/media-library]
   workflow_dispatch:
 
 permissions:

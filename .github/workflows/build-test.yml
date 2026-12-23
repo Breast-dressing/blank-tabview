@@ -8,7 +8,7 @@ name: Build & Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/media-library]
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
 
