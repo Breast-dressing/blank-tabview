@@ -38,7 +38,11 @@ struct MediaSourcesView: View {
                     } label: {
                         HStack(spacing: 10) {
                             if hub.isScanning { ProgressView() }
-                            Label(hub.isScanning ? "正在扫描…" : "扫描全部媒体源", systemImage: "arrow.triangle.2.circlepath")
+                            Label {
+                                Text(hub.isScanning ? "正在扫描…" : "扫描全部媒体源")
+                            } icon: {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                            }
                         }
                     }
                     .disabled(hub.isScanning || hub.isDemoMode)
