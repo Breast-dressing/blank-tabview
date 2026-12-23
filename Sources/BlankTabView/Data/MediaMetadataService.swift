@@ -126,7 +126,7 @@ enum MediaMetadataService {
 
         let stopWords: Set<String> = [
             "2160p", "1080p", "720p", "480p", "4k", "uhd", "bluray", "blu", "ray",
-            "web", "webrip", "webdl", "webdl", "hdtv", "dvdrip", "hdrip", "brrip",
+            "web", "webrip", "webdl", "hdtv", "dvdrip", "hdrip", "brrip",
             "x264", "x265", "h264", "h265", "hevc", "avc", "aac", "ac3", "dts", "dtshd",
             "remux", "hdr", "hdr10", "dv", "dolby", "vision", "10bit", "8bit",
             "proper", "repack", "internal", "nf", "amzn", "dsnp", "hmax", "atvp", "it",

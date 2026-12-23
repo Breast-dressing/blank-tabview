@@ -118,7 +118,10 @@ final class WebDAVClient: @unchecked Sendable {
             let href = raw.href.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !href.isEmpty else { return nil }
             let resolved = Self.resolve(href: href, relativeTo: url)
-            guard let resolved else { return nil }
+            guard var resolved else { return nil }
+            if raw.isDirectory, !resolved.absoluteString.hasSuffix("/") {
+                resolved = URL(string: resolved.absoluteString + "/") ?? resolved
+            }
             let path = Self.normalizedPath(resolved)
             let decodedPath = path.removingPercentEncoding ?? path
             // 去掉当前目录自身，避免无限递归。
@@ -142,7 +145,8 @@ final class WebDAVClient: @unchecked Sendable {
     /// 验证地址与凭据是否可用。
     @discardableResult
     func testConnection() async throws -> Int {
-        try await list(baseURL).count
+        let entries = try await list(baseURL)
+        return entries.count
     }
 
     private static func resolve(href: String, relativeTo base: URL) -> URL? {

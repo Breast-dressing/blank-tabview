@@ -3,11 +3,11 @@ import XCTest
 
 final class MediaTests: XCTestCase {
     func testMediaKindDetection() {
-        XCTAssertEqual(MediaKind.detect(extension: "mp4"), .video)
-        XCTAssertEqual(MediaKind.detect(extension: "MOV"), .video)
-        XCTAssertEqual(MediaKind.detect(extension: "flac"), .audio)
-        XCTAssertEqual(MediaKind.detect(extension: "HEIC"), .image)
-        XCTAssertNil(MediaKind.detect(extension: "txt"))
+        XCTAssertEqual(MediaKind.detect(fileExtension: "mp4"), .video)
+        XCTAssertEqual(MediaKind.detect(fileExtension: "MOV"), .video)
+        XCTAssertEqual(MediaKind.detect(fileExtension: "flac"), .audio)
+        XCTAssertEqual(MediaKind.detect(fileExtension: "HEIC"), .image)
+        XCTAssertNil(MediaKind.detect(fileExtension: "txt"))
     }
 
     func testMovieFilenameParsing() {

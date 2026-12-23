@@ -112,7 +112,7 @@ enum MediaScanner {
                     }
                     continue
                 }
-                guard let kind = MediaKind.detect(extension: entry.url.pathExtension) else { continue }
+                guard let kind = MediaKind.detect(fileExtension: entry.url.pathExtension) else { continue }
                 let path = entry.url.path
                 var item = MediaItem(
                     id: connection.id.uuidString + "|" + path,
@@ -159,7 +159,7 @@ enum MediaScanner {
                 if enumerator.level > maxDepth { continue }
                 let values = try? fileURL.resourceValues(forKeys: Set(keys))
                 guard values?.isRegularFile == true else { continue }
-                guard let kind = MediaKind.detect(extension: fileURL.pathExtension) else { continue }
+                guard let kind = MediaKind.detect(fileExtension: fileURL.pathExtension) else { continue }
                 let path = fileURL.path
                 let size = values?.fileSize.map { Int64($0) }
                 let item = MediaItem(

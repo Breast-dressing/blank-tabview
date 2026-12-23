@@ -32,7 +32,7 @@ enum MediaKind: String, Codable, CaseIterable, Hashable, Sendable {
         "jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "bmp", "tif", "tiff", "dng", "raw"
     ]
 
-    static func detect(extension ext: String) -> MediaKind? {
+    static func detect(fileExtension ext: String) -> MediaKind? {
         let lower = ext.lowercased()
         if videoExtensions.contains(lower) { return .video }
         if audioExtensions.contains(lower) { return .audio }

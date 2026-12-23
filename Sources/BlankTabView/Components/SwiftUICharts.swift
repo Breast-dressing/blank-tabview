@@ -77,8 +77,11 @@ struct HonorBarChart: View {
     }
 
     private var accessibilityText: String {
-        zip(labels, values)
-            .map { "\($0) \(Fmt.thousands(Int($1)))" }
+        labels.indices
+            .map { index in
+                let value = index < values.count ? values[index] : 0
+                return "\(labels[index]) \(Fmt.thousands(Int(value)))"
+            }
             .joined(separator: "，")
     }
 }
