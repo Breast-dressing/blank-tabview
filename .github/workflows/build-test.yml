@@ -20,6 +20,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 临时探测：仅在功能分支手动触发时运行，确认备用 macOS runner 的 Xcode 版本。
+  runner_probe:
+    name: probe macos-26 runner
+    if: github.ref_name == 'feat/media-library'
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - name: Show runner and Xcode versions
+        run: |
+          sw_vers
+          ls -1 /Applications | grep -i xcode || true
+          xcodebuild -version || true
+          xcrun --sdk iphonesimulator --show-sdk-version || true
+
   build:
     name: test & unsigned ipa (Xcode 27.2)
     runs-on: xcode-27
