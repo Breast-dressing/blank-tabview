@@ -48,11 +48,12 @@ struct VideoLibraryView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(heroToolbarColorScheme, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    sourceMenu
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     searchButton
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    sourceMenu
                 }
             }
             .navigationDestination(item: $selected) { item in
@@ -115,10 +116,10 @@ struct VideoLibraryView: View {
                 Label("媒体源管理", systemImage: "externaldrive")
             }
         } label: {
-            Label(sourceLabel, systemImage: "externaldrive")
+            Text(sourceLabel)
+                .lineLimit(1)
         }
-        .labelStyle(.titleAndIcon)
-        .accessibilityLabel("数据源")
+        .accessibilityLabel("数据源：\(sourceLabel)")
     }
 
     private var sourceLabel: String {
@@ -155,8 +156,13 @@ struct VideoLibraryView: View {
     private func heroCarousel(width: CGFloat) -> some View {
         TabView(selection: $featuredIndex) {
             ForEach(Array(featuredVideos.enumerated()), id: \.element.id) { index, item in
-                heroPage(item, width: width)
-                    .tag(index)
+                Button {
+                    selected = item
+                } label: {
+                    heroPage(item, width: width)
+                }
+                .buttonStyle(.plain)
+                .tag(index)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .always))
@@ -232,12 +238,6 @@ struct VideoLibraryView: View {
             .padding(.bottom, 48)
             .frame(maxWidth: .infinity, alignment: .bottom)
         }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            selected = item
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 
     private var heroGradient: some View {
@@ -461,15 +461,10 @@ private struct ContinueWatchingCard: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(.white.opacity(0.28))
-                            Capsule()
-                                .fill(.white)
-                                .frame(width: proxy.size.width * progress.fraction)
-                        }
-                    }
-                    .frame(height: 3)
+                    ProgressView(value: progress.fraction)
+                        .progressViewStyle(.linear)
+                        .tint(.white)
+                        .accessibilityLabel("观看进度")
                 }
                 .padding(.horizontal, 8)
                 .padding(.bottom, 8)

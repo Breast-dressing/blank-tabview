@@ -5,7 +5,7 @@ SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每�
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
 | 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
-| 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、SwiftUI 原生分页指示器（图片内底部）、从主图下缘开始压在镜像上的「继续观看」区域、全部影片、详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
+| 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、SwiftUI 原生 page 分页指示器（图片内底部）、原生工具栏搜索 + 数据源两组按钮（数据源显示名称）、从主图下缘开始压在镜像上的「继续观看」区域、全部影片、详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
 | 音乐 | `Features/Media/MusicLibraryView.swift` | 专辑、歌曲列表、迷你播放器与正在播放页 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
@@ -58,7 +58,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 媒体库在三个媒体标签（影视、音乐、图片）中扫描并展示连接的网盘、NAS 或系统文件夹中的视频、音频、图片；连同「首页」共四个一级标签。
 
-视频页使用与成员详情页一致的系统分组背景（`systemGroupedBackground`，自动适配浅色 / 深色），不用硬编码黑色。主推头图复用成员详情页同款的「海报顶部方形主图 + 镜像模糊渐变」效果（`HeroReflection.heroComposite`，`FanMedalHero.fadeScale`），主图铺满顶部并延伸到状态栏下方，主图下缘叠加居中片名 / 评分 / 类型 / 简介。主图本身就是 SwiftUI 原生 `.page` 分页器的页面，原生分页指示器（`.indexViewStyle`）显示在图片内底部，不再自绘圆点；主图下方是独立的镜像渐隐背景，「继续观看」标题 / 数量和卡片区域从主图下缘开始，直接压在镜像上（不排在镜像之后）。顶部使用原生 SwiftUI 工具栏按钮：左侧数据源菜单可筛选数据源、管理媒体源和触发扫描，右侧搜索按钮打开原生 `.searchable` 搜索页。播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
+视频页使用与成员详情页一致的系统分组背景（`systemGroupedBackground`，自动适配浅色 / 深色），不用硬编码黑色。主推头图复用成员详情页同款的「海报顶部方形主图 + 镜像模糊渐变」效果（`HeroReflection.heroComposite`，`FanMedalHero.fadeScale`），主图铺满顶部并延伸到状态栏下方，主图下缘叠加居中片名 / 评分 / 类型 / 简介。主图本身就是 SwiftUI 原生 `.page` 分页器的页面，原生分页指示器（`.indexViewStyle`）显示在图片内底部，不再自绘圆点；主图下方是独立的镜像渐隐背景，「继续观看」标题 / 数量和卡片区域从主图下缘开始，直接压在镜像上（不排在镜像之后）。顶部工具栏两个按钮都在右侧：先是搜索 `Button`，再是显示当前数据源名称的 `Menu`，两者用原生 `ToolbarSpacer` 分成两组；菜单可筛选数据源、管理媒体源和触发扫描，搜索打开原生 `.searchable` 搜索页。头图点击、继续观看卡片和影片行使用原生 `Button`，观看进度使用原生 `ProgressView`，分页使用原生 page 指示器；不保留自绘的分页点或进度条。播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
 
 | 能力 | 文件 |
 | --- | --- |
