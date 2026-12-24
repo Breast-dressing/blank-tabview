@@ -31,7 +31,7 @@ struct VideoLibraryView: View {
                     } else {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 24) {
-                                immersiveHero(height: heroHeight(proxy.size.height))
+                                immersiveHero(height: heroHeight(proxy.size.height), width: proxy.size.width)
                                 continueWatchingRow
                                 allRow
                                 metadataStatus
@@ -118,6 +118,7 @@ struct VideoLibraryView: View {
         } label: {
             Label(sourceLabel, systemImage: "externaldrive")
         }
+        .labelStyle(.titleAndIcon)
         .accessibilityLabel("数据源")
     }
 
@@ -144,16 +145,16 @@ struct VideoLibraryView: View {
         min(max(availableHeight * 0.70, 470), 560)
     }
 
-    private func immersiveHero(height: CGFloat) -> some View {
+    private func immersiveHero(height: CGFloat, width: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $featuredIndex) {
                 ForEach(Array(featuredVideos.enumerated()), id: \.element.id) { index, item in
-                    heroPage(item)
+                    heroPage(item, width: width)
                         .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: height)
+            .frame(width: width, height: height)
 
             if featuredVideos.count > 1 {
                 HStack(spacing: 6) {
@@ -168,10 +169,10 @@ struct VideoLibraryView: View {
                 .accessibilityHidden(true)
             }
         }
-        .frame(height: height)
+        .frame(width: width, height: height)
     }
 
-    private func heroPage(_ item: MediaItem) -> some View {
+    private func heroPage(_ item: MediaItem, width: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             MediaThumbnail(source: item.backdropImageSource, symbol: "film", contentMode: .fill)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -209,10 +210,9 @@ struct VideoLibraryView: View {
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                         .lineSpacing(3)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(.horizontal, 30)
+            .frame(width: max(width - 60, 200))
             .padding(.bottom, 54)
             .frame(maxWidth: .infinity, alignment: .bottom)
         }
