@@ -8,10 +8,17 @@ struct VideoLibraryView: View {
     @StateObject private var watchProgress = MediaWatchProgressStore.shared
     @State private var selected: MediaItem?
     @State private var showSources = false
+    @State private var showSearch = false
+    @State private var selectedConnectionID: UUID?
     @State private var featuredIndex = 0
 
+    private var sourceVideos: [MediaItem] {
+        guard let selectedConnectionID else { return hub.videos }
+        return hub.videos.filter { $0.connectionId == selectedConnectionID }
+    }
+
     private var featuredVideos: [MediaItem] {
-        Array(hub.videos.prefix(3))
+        Array(sourceVideos.prefix(3))
     }
 
     var body: some View {
@@ -19,7 +26,7 @@ struct VideoLibraryView: View {
             GeometryReader { proxy in
                 ZStack {
                     Color.black.ignoresSafeArea()
-                    if hub.videos.isEmpty {
+                    if sourceVideos.isEmpty {
                         emptyState
                     } else {
                         ScrollView {
@@ -42,10 +49,12 @@ struct VideoLibraryView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { sourceButton }
-                    .sharedBackgroundVisibility(.hidden)
-                ToolbarItem(placement: .topBarTrailing) { moreMenu }
-                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarLeading) {
+                    sourceMenu
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    searchButton
+                }
             }
             .navigationDestination(item: $selected) { item in
                 VideoDetailView(item: item)
@@ -53,16 +62,24 @@ struct VideoLibraryView: View {
             .sheet(isPresented: $showSources) {
                 MediaSourcesView()
             }
+            .sheet(isPresented: $showSearch) {
+                VideoSearchView(videos: sourceVideos)
+            }
             .task {
                 await hub.start()
                 if hub.isDemoMode, selected == nil,
                    ProcessInfo.processInfo.arguments.contains("-demoVideoDetail") {
-                    selected = hub.videos.first
+                    selected = sourceVideos.first
                 }
             }
-            .onChange(of: hub.videos.count) { _, newCount in
+            .onChange(of: sourceVideos.count) { _, newCount in
                 if featuredIndex >= max(1, min(newCount, 3)) {
                     featuredIndex = 0
+                }
+            }
+            .onChange(of: hub.connections.map(\.id)) { _, ids in
+                if let selectedConnectionID, !ids.contains(selectedConnectionID) {
+                    self.selectedConnectionID = nil
                 }
             }
         }
@@ -70,39 +87,22 @@ struct VideoLibraryView: View {
 
     // MARK: - 工具栏
 
-    private var sourceButton: some View {
-        Button {
-            showSources = true
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "play.rectangle.fill")
-                    .foregroundStyle(Color.green)
-                Text(activeSourceLabel)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
-                    .opacity(0.8)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.black.opacity(0.35), in: Capsule())
-            .overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 0.5))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("媒体源")
-    }
-
-    private var activeSourceLabel: String {
-        if hub.connections.count == 1, let only = hub.connections.first {
-            return only.name
-        }
-        return hub.connections.isEmpty ? "媒体源" : "全部媒体源"
-    }
-
-    private var moreMenu: some View {
+    private var sourceMenu: some View {
         Menu {
+            Button {
+                selectedConnectionID = nil
+            } label: {
+                Label("全部媒体源", systemImage: "rectangle.stack")
+            }
+            Divider()
+            ForEach(hub.connections) { connection in
+                Button {
+                    selectedConnectionID = connection.id
+                } label: {
+                    Label(connection.name, systemImage: connection.kind.systemImage)
+                }
+            }
+            Divider()
             if !hub.isDemoMode {
                 Button {
                     Task { await hub.scanAll(force: true) }
@@ -116,14 +116,26 @@ struct VideoLibraryView: View {
                 Label("媒体源管理", systemImage: "externaldrive")
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(.black.opacity(0.35), in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 0.5))
+            Label(sourceLabel, systemImage: "externaldrive")
         }
-        .accessibilityLabel("更多操作")
+        .accessibilityLabel("数据源")
+    }
+
+    private var sourceLabel: String {
+        if let selectedConnectionID,
+           let connection = hub.connections.first(where: { $0.id == selectedConnectionID }) {
+            return connection.name
+        }
+        return "全部媒体源"
+    }
+
+    private var searchButton: some View {
+        Button {
+            showSearch = true
+        } label: {
+            Label("搜索", systemImage: "magnifyingglass")
+        }
+        .accessibilityLabel("搜索影视")
     }
 
     // MARK: - 沉浸式主推
@@ -229,7 +241,7 @@ struct VideoLibraryView: View {
     // MARK: - 继续观看
 
     private var continueEntries: [ContinueWatchingEntry] {
-        watchProgress.continueEntries(from: hub.videos)
+        watchProgress.continueEntries(from: sourceVideos)
     }
 
     private var continueWatchingRow: some View {
@@ -279,11 +291,11 @@ struct VideoLibraryView: View {
 
     private var allRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            MediaSectionTitle(title: "全部视频", trailing: "\(hub.videos.count) 部")
+            MediaSectionTitle(title: "全部视频", trailing: "\(sourceVideos.count) 部")
                 .padding(.horizontal, 20)
 
             VStack(spacing: 10) {
-                ForEach(hub.videos) { item in
+                ForEach(sourceVideos) { item in
                     Button {
                         selected = item
                     } label: {
@@ -396,6 +408,94 @@ private struct ContinueWatchingCard: View {
             return year
         }
         return item.genres.prefix(2).joined(separator: " · ")
+    }
+}
+
+private struct VideoSearchView: View {
+    let videos: [MediaItem]
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var results: [MediaItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return videos }
+        return videos.filter { item in
+            [
+                item.displayTitle,
+                item.name,
+                item.year ?? "",
+                item.showTitle ?? "",
+                item.genres.joined(separator: " ")
+            ].contains { $0.localizedCaseInsensitiveContains(trimmed) }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(results) { item in
+                NavigationLink {
+                    VideoDetailView(item: item)
+                } label: {
+                    VideoSearchResultRow(item: item)
+                }
+            }
+            .listStyle(.plain)
+            .overlay {
+                if results.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
+            .navigationTitle("搜索影视")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "片名、年份、类型"
+            )
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct VideoSearchResultRow: View {
+    let item: MediaItem
+
+    var body: some View {
+        HStack(spacing: 12) {
+            MediaThumbnail(source: item.primaryImageSource, symbol: "film", contentMode: .fill)
+                .frame(width: 46, height: 64)
+                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.displayTitle)
+                    .font(.headline)
+                    .lineLimit(1)
+                if !meta.isEmpty {
+                    Text(meta)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if let overview = item.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private var meta: String {
+        [item.year, item.genres.prefix(2).joined(separator: " · ")]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 }
 
