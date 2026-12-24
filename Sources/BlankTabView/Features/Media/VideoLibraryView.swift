@@ -32,8 +32,7 @@ struct VideoLibraryView: View {
                     } else {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 24) {
-                                immersiveHero(width: proxy.size.width)
-                                continueWatchingRow
+                                heroWithContinue(width: proxy.size.width)
                                 allRow
                                 metadataStatus
                             }
@@ -146,53 +145,52 @@ struct VideoLibraryView: View {
 
     // MARK: - 沉浸式主推
 
-    private func immersiveHero(width: CGFloat) -> some View {
-        let height = width / FanMedalHero.aspect
-        return ZStack(alignment: .bottom) {
-            TabView(selection: $featuredIndex) {
-                ForEach(Array(featuredVideos.enumerated()), id: \.element.id) { index, item in
-                    heroPage(item, width: width)
-                        .tag(index)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(width: width, height: height)
+    private var featuredMirrorSource: MediaImageSource? {
+        guard featuredVideos.indices.contains(featuredIndex) else { return nil }
+        let item = featuredVideos[featuredIndex]
+        return item.primaryImageSource ?? item.backdropImageSource
+    }
 
-            if featuredVideos.count > 1 {
-                HStack(spacing: 6) {
-                    ForEach(featuredVideos.indices, id: \.self) { index in
-                        Capsule()
-                            .fill(index == featuredIndex ? Color.primary : Color.primary.opacity(0.3))
-                            .frame(width: index == featuredIndex ? 18 : 6, height: 6)
-                    }
-                }
-                .padding(.bottom, 22)
-                .animation(.easeInOut(duration: 0.2), value: featuredIndex)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
+    /// 头图分页器：主图是正方形，使用 SwiftUI 原生 page 指示器，指示器位于图片内的底部。
+    private func heroCarousel(width: CGFloat) -> some View {
+        TabView(selection: $featuredIndex) {
+            ForEach(Array(featuredVideos.enumerated()), id: \.element.id) { index, item in
+                heroPage(item, width: width)
+                    .tag(index)
             }
-
-            // 与成员详情页的成员行一样，压在镜像渐隐上。
-            HStack(alignment: .firstTextBaseline) {
-                Text("继续观看")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 8)
-                Text("\(continueEntries.count) 部")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, featuredVideos.count > 1 ? 46 : 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .allowsHitTesting(false)
         }
-        .frame(width: width, height: height)
+        .tabViewStyle(.page(indexDisplayMode: .always))
+        .indexViewStyle(.page(backgroundDisplayMode: .always))
+        .frame(width: width, height: width)
+    }
+
+    /// 主图下方是成员详情同款镜像；继续观看区域从主图下缘开始，直接压在镜像上。
+    private func heroWithContinue(width: CGFloat) -> some View {
+        let mirrorHeight = width * FanMedalHero.fadeScale
+        return ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                Color.clear.frame(width: width, height: width)
+                MediaHeroMirror(source: featuredMirrorSource)
+                    .frame(width: width, height: mirrorHeight)
+            }
+            .frame(width: width, alignment: .top)
+            .allowsHitTesting(false)
+
+            VStack(spacing: 0) {
+                heroCarousel(width: width)
+                continueWatchingSection
+                    .padding(.top, 12)
+            }
+            .frame(width: width, alignment: .top)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func heroPage(_ item: MediaItem, width: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            MediaReflectionHeroImage(source: item.primaryImageSource ?? item.backdropImageSource)
+            MediaHeroSquareImage(source: item.primaryImageSource ?? item.backdropImageSource)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
 
             heroGradient
                 .allowsHitTesting(false)
@@ -230,7 +228,8 @@ struct VideoLibraryView: View {
             }
             .frame(width: max(width - 60, 200))
             .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
-            .padding(.bottom, width * FanMedalHero.fadeScale + 20)
+            // 给图片底部原生分页指示器留出空间，避免压住简介。
+            .padding(.bottom, 48)
             .frame(maxWidth: .infinity, alignment: .bottom)
         }
         .contentShape(Rectangle())
@@ -259,8 +258,21 @@ struct VideoLibraryView: View {
         watchProgress.continueEntries(from: sourceVideos)
     }
 
-    private var continueWatchingRow: some View {
+    private var continueWatchingSection: some View {
         VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("继续观看")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
+                Spacer(minLength: 8)
+                Text("\(continueEntries.count) 部")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+            }
+            .padding(.horizontal, 20)
+
             if continueEntries.isEmpty {
                 Text("开始播放后，这里会记录观看进度")
                     .font(.footnote)
@@ -342,26 +354,61 @@ struct VideoLibraryView: View {
     }
 }
 
-/// 与成员详情页 `FanMedalHero` 相同的方形主图 + 镜像渐变：
-/// 复用 `HeroReflection.heroComposite` 生成 1:2 主图/镜像合成图，按同样的 1:1.3 容器高度展示。
-private struct MediaReflectionHeroImage: View {
+/// 主推海报的顶部方形裁切（避开海报底部自带的片名）。
+private enum MediaHeroArtwork {
+    static func topSquareCrop(_ image: UIImage) -> UIImage? {
+        guard let cg = image.cgImage else { return nil }
+        let side = min(cg.width, cg.height)
+        let rect = CGRect(x: (cg.width - side) / 2, y: 0, width: side, height: side)
+        guard let cropped = cg.cropping(to: rect) else { return nil }
+        return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
+    }
+}
+
+/// 主推方形主图，配合 SwiftUI 原生 page 指示器。
+private struct MediaHeroSquareImage: View {
+    let source: MediaImageSource?
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "film")
+                    .font(.system(size: 42, weight: .regular))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task(id: source) {
+            guard let source,
+                  let image = await MediaImageStore.image(for: source) else {
+                self.image = nil
+                return
+            }
+            self.image = MediaHeroArtwork.topSquareCrop(image) ?? image
+        }
+    }
+}
+
+/// 主图下方的镜像渐隐；只显示反射部分，铺在继续观看区域后面。
+private struct MediaHeroMirror: View {
     let source: MediaImageSource?
     @State private var composite: UIImage?
 
     var body: some View {
         GeometryReader { proxy in
-            ZStack(alignment: .topLeading) {
+            ZStack(alignment: .top) {
                 Color.clear
                 if let composite {
                     Image(uiImage: composite)
                         .resizable()
                         .interpolation(.high)
                         .frame(width: proxy.size.width, height: proxy.size.width * 2, alignment: .top)
-                } else {
-                    Image(systemName: "film")
-                        .font(.system(size: 42, weight: .regular))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .offset(y: -proxy.size.width)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
@@ -373,22 +420,13 @@ private struct MediaReflectionHeroImage: View {
                 composite = nil
                 return
             }
-            let prepared = Self.topSquareCrop(image) ?? image
+            let prepared = MediaHeroArtwork.topSquareCrop(image) ?? image
             guard let reflection = HeroReflection.heroComposite(of: prepared) else {
                 composite = nil
                 return
             }
             composite = reflection
         }
-    }
-
-    /// 海报取顶部方形（避开海报底部自带的片名），作为成员详情头图同款的方形主图。
-    private static func topSquareCrop(_ image: UIImage) -> UIImage? {
-        guard let cg = image.cgImage else { return nil }
-        let side = min(cg.width, cg.height)
-        let rect = CGRect(x: (cg.width - side) / 2, y: 0, width: side, height: side)
-        guard let cropped = cg.cropping(to: rect) else { return nil }
-        return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
     }
 }
 
