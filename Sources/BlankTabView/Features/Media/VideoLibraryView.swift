@@ -47,7 +47,6 @@ struct VideoLibraryView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbarTitleLeading()
             .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbarColorScheme(heroToolbarColorScheme, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     searchButton
@@ -129,11 +128,6 @@ struct VideoLibraryView: View {
             return connection.name
         }
         return "全部媒体源"
-    }
-
-    /// 头图在工作时导航栏图标压在图片上，用白色；媒体库为空时回到系统默认配色。
-    private var heroToolbarColorScheme: ColorScheme? {
-        sourceVideos.isEmpty ? nil : .dark
     }
 
     private var searchButton: some View {
