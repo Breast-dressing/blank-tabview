@@ -99,7 +99,7 @@ struct FanMedalHero: View {
 }
 
 /// 沿 y 轴镜像 + 接缝处的渐变模糊 / 平滑渐隐。
-private enum HeroReflection {
+enum HeroReflection {
     private static let context = CIContext()
 
     /// - Parameters:

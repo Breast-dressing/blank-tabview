@@ -1,6 +1,7 @@
 import AVKit
 import Combine
 import SwiftUI
+import UIKit
 
 /// 视频页：沉浸式影视首页（全出血主推 + 继续观看 + 全部影片列表）。
 struct VideoLibraryView: View {
@@ -31,7 +32,7 @@ struct VideoLibraryView: View {
                     } else {
                         ScrollView {
                             LazyVStack(alignment: .leading, spacing: 24) {
-                                immersiveHero(height: heroHeight(proxy.size.height), width: proxy.size.width)
+                                immersiveHero(width: proxy.size.width)
                                 continueWatchingRow
                                 allRow
                                 metadataStatus
@@ -141,12 +142,9 @@ struct VideoLibraryView: View {
 
     // MARK: - 沉浸式主推
 
-    private func heroHeight(_ availableHeight: CGFloat) -> CGFloat {
-        min(max(availableHeight * 0.70, 470), 560)
-    }
-
-    private func immersiveHero(height: CGFloat, width: CGFloat) -> some View {
-        ZStack(alignment: .bottom) {
+    private func immersiveHero(width: CGFloat) -> some View {
+        let height = width / FanMedalHero.aspect
+        return ZStack(alignment: .bottom) {
             TabView(selection: $featuredIndex) {
                 ForEach(Array(featuredVideos.enumerated()), id: \.element.id) { index, item in
                     heroPage(item, width: width)
@@ -174,9 +172,7 @@ struct VideoLibraryView: View {
 
     private func heroPage(_ item: MediaItem, width: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            MediaThumbnail(source: item.backdropImageSource, symbol: "film", contentMode: .fill)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
+            MediaReflectionHeroImage(source: item.backdropImageSource)
 
             heroGradient
                 .allowsHitTesting(false)
@@ -213,7 +209,8 @@ struct VideoLibraryView: View {
                 }
             }
             .frame(width: max(width - 60, 200))
-            .padding(.bottom, 54)
+            .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
+            .padding(.bottom, width * FanMedalHero.fadeScale + 20)
             .frame(maxWidth: .infinity, alignment: .bottom)
         }
         .contentShape(Rectangle())
@@ -228,10 +225,11 @@ struct VideoLibraryView: View {
         LinearGradient(
             stops: [
                 .init(color: .black.opacity(0.5), location: 0.0),
-                .init(color: .black.opacity(0.05), location: 0.2),
-                .init(color: .clear, location: 0.42),
-                .init(color: .black.opacity(0.5), location: 0.68),
-                .init(color: .black, location: 1.0)
+                .init(color: .black.opacity(0.05), location: 0.18),
+                .init(color: .clear, location: 0.4),
+                .init(color: .clear, location: 0.68),
+                .init(color: .black.opacity(0.28), location: 0.78),
+                .init(color: .black.opacity(0.5), location: 1.0)
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -335,6 +333,43 @@ struct VideoLibraryView: View {
             .padding(.top, 24)
         }
         .scrollIndicators(.hidden)
+    }
+}
+
+/// 与成员详情页 `FanMedalHero` 相同的方形主图 + 镜像渐变：
+/// 复用 `HeroReflection.heroComposite` 生成 1:2 主图/镜像合成图，按同样的 1:1.3 容器高度展示。
+private struct MediaReflectionHeroImage: View {
+    let source: MediaImageSource?
+    @State private var composite: UIImage?
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                Color.black
+                if let composite {
+                    Image(uiImage: composite)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: proxy.size.width, height: proxy.size.width * 2, alignment: .top)
+                } else {
+                    Image(systemName: "film")
+                        .font(.system(size: 42, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.25))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .clipped()
+        }
+        .task(id: source) {
+            guard let source,
+                  let image = await MediaImageStore.image(for: source),
+                  let reflection = HeroReflection.heroComposite(of: image) else {
+                composite = nil
+                return
+            }
+            composite = reflection
+        }
     }
 }
 
