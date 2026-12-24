@@ -1,21 +1,19 @@
-# 点点 · TabView + 媒体库（含「我的」页业务逻辑与详情页）
+# 点点 · TabView + 媒体库（含「首页」成员页业务逻辑与详情页）
 
-SwiftUI 工程：`TabView` 六页（我的、视频、音乐、图片、首页、搜索），每页顶部左侧显示标题；「我的」页标题下方是一个带圆形凸起的**异形圆角卡片**（无阴影，用底色与留白做层次）。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。iPhone 原生 TabView 最多直接显示四个常规标签，因此「我的、视频、音乐、图片」直接可见，「首页、搜索」由系统收进「更多」；三个媒体标签全部直接可见，App 默认启动页为有内容的「我的」。
+SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每页顶部左侧显示标题；「首页」（原「我的」）标题下方是一个带圆形凸起的**异形圆角卡片**（无阴影，用底色与留白做层次）。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。四个标签全部直接显示在原生底栏，没有「更多」或额外空白标签；App 默认启动页为有内容的「首页」。
 
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
-| 我的 | `Pages/ProfilePage.swift` | 左上角标题“我的” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情 |
-| 视频 | `Features/Media/VideoLibraryView.swift` | 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、分页指示、「继续观看」、全部影片、详情与 AVKit 播放，自动匹配海报 / 简介 / 评分 |
+| 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
+| 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、压在镜像渐隐上的「继续观看」标题、分页指示、继续观看卡片、全部影片、详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
 | 音乐 | `Features/Media/MusicLibraryView.swift` | 专辑、歌曲列表、迷你播放器与正在播放页 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
-| 首页 | `Pages/HomePage.swift` | 左上角标题“首页”，其余空白（位于「更多」） |
-| 搜索 | `Pages/SearchPage.swift` | 左上角标题“搜索”，其余空白 |
 
 - 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
 - 异形圆角卡片在 `Components/ProfileCard.swift`：`RoundedRectangle(cornerRadius: 28)` 与左上角一个圆形凸起同色填充、`compositingGroup()` 合成一个连续轮廓，凸起内放头像。几何参数集中在 `ProfileCardMetrics`。
-- Tab 定义集中在 `AppTab.swift`（标题、SF Symbol、raw value 顺序），`RootTabView.swift` 用 `Tab(title:systemImage:value:)` 挂进 `TabView`；为保证三个媒体标签直接显示，`RootTabView` 的显示顺序是「我的、视频、音乐、图片、首页、搜索」。
+- Tab 定义集中在 `AppTab.swift`（标题、SF Symbol、raw value 顺序），`RootTabView.swift` 用 `Tab(title:systemImage:value:)` 只挂四个页面，顺序为「首页、影视、音乐、图片」；旧首页/搜索空白页和「更多」入口已删除。
 
-## 「我的」页逻辑（从 Flutter 版全量搬迁）
+## 「首页」页逻辑（原「我的」，从 Flutter 版全量搬迁）
 
 UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），但数据处理链路的每一步都搬过来了：
 
@@ -58,11 +56,9 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 ## 媒体库（网盘 / NAS）
 
-新增三条媒体标签页，扫描并展示连接的网盘、NAS 或系统文件夹中的视频、音频、图片。
+媒体库在三个媒体标签（影视、音乐、图片）中扫描并展示连接的网盘、NAS 或系统文件夹中的视频、音频、图片；连同「首页」共四个一级标签。
 
-三个媒体标签均为可见的一级标签；首页和搜索仍是空白占位，放在系统「更多」中。
-
-视频页采用沉浸式影视首页：主推头图复用成员详情页同款的「海报顶部方形主图 + 镜像模糊渐变」效果（`HeroReflection.heroComposite`，`FanMedalHero.aspect`），头图铺满顶部并延伸到状态栏下方，主图下缘叠加居中片名 / 评分 / 类型 / 简介，镜像渐变区放分页点；顶部使用原生 SwiftUI 工具栏按钮：左侧数据源菜单可筛选数据源、管理媒体源和触发扫描，右侧搜索按钮打开原生 `.searchable` 搜索页。头图下方第一行是「继续观看」，按最近播放排序，显示已观看时间、进度条和相对时间；播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
+视频页使用与成员详情页一致的系统分组背景（`systemGroupedBackground`，自动适配浅色 / 深色），不用硬编码黑色。主推头图复用成员详情页同款的「海报顶部方形主图 + 镜像模糊渐变」效果（`HeroReflection.heroComposite`，`FanMedalHero.aspect`），头图铺满顶部并延伸到状态栏下方，主图下缘叠加居中片名 / 评分 / 类型 / 简介；「继续观看」标题和数量行像成员详情的成员行一样直接压在镜像渐隐上，分页点位于其下，继续观看卡片紧跟头图之后。顶部使用原生 SwiftUI 工具栏按钮：左侧数据源菜单可筛选数据源、管理媒体源和触发扫描，右侧搜索按钮打开原生 `.searchable` 搜索页。播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
 
 | 能力 | 文件 |
 | --- | --- |
@@ -90,7 +86,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 | 原位置 | 原实现 | 现实现 |
 | --- | --- | --- |
-| 「我的」页 → 近 7 天荣誉 | `ProfileDetailSection` 的 `BarMark` 柱状图 | `Components/SwiftUICharts.swift` 的 `HonorBarChart` |
+| 「首页」页（原「我的」）→ 近 7 天荣誉 | `ProfileDetailSection` 的 `BarMark` 柱状图 | `Components/SwiftUICharts.swift` 的 `HonorBarChart` |
 | 家族详情 → 荣誉值贡献 | `FamilyHonorChart` 的 `LineMark` + `PointMark` 圆点折线图 | `HonorDotLineChart` |
 | `Components/ProfileKitCharts.swift` | `DailyBars` 的 `BarMark` | `SwiftUIMiniBars` |
 
@@ -123,16 +119,16 @@ Sources/BlankTabView/
     Media*.swift, WebDAVClient.swift # 网盘 / NAS 连接、扫描、元数据与播放
   Features/Profile/              # 状态机、票据卡、图表与记录、设置页、路由
   Features/Detail/               # 排行榜、勋章馆、模块、皮肤（含系列与 sheet）、家族、成员
-  Features/Media/                # 视频、音乐、图片页与媒体源管理
+  Features/Media/                # 影视、音乐、图片页与媒体源管理
   Resources/DemoMedia.xcassets/  # CI 截图与演示模式用的海报 / 封面 / 照片
-  Pages/                         # 首页 / 我的 / 搜索
+  Pages/                         # 首页（ProfilePage，原「我的」）
 Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、SSR、荣誉、模型、详情层
 ```
 
 ## 说明
 
 - 不添加 App 图标：工程里没有 `Assets.xcassets`/`.icon`，跑出来的 IPA 使用系统默认图标。
-- 「我的」页与详情页的真实数据需要 QQ 音乐登录态（家族链接 + 成员 enc_uin）；CI 只保证编译与单测，不联网联调。
+- 「首页」页（原「我的」）与详情页的真实数据需要 QQ 音乐登录态（家族链接 + 成员 enc_uin）；CI 只保证编译与单测，不联网联调。
 - 家族详情里的 HAR 导入与分享图、成员详情里的巅峰制作人/乐迷灯牌/星光发电站、荣誉记录页不在本次详情页范围内，可直接复用现有仓库层后续补上。
 - 无签名 IPA 只能用于越狱设备、模拟器侧安装或重签名后使用，不能直接装到未越狱真机。
 
@@ -143,4 +139,4 @@ Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、
 - `-demoVideo`、`-demoMusic`、`-demoPhotos`：三个媒体标签页（配内置演示素材）。
 - `-demoVideoDetail`、`-demoNowPlaying`、`-demoPhotoViewer`：影视详情、正在播放、全屏图片查看器。
 - `-demoSources`、`-demoAddSource`：媒体源管理与添加 WebDAV / 系统文件夹表单。
-- `-demoProfile`：带数据的「我的」页，用于核对近 7 天荣誉柱状图。
+- `-demoProfile`：带数据的「首页」页（原「我的」），用于核对近 7 天荣誉柱状图。

@@ -13,6 +13,6 @@ struct PageTitle: View {
 }
 
 #Preview {
-    PageTitle(text: "我的")
+    PageTitle(text: "首页")
         .padding()
 }

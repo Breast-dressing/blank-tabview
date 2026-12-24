@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// 视频页：沉浸式影视首页（全出血主推 + 继续观看 + 全部影片列表）。
+/// 影视页：系统分组背景 + 成员详情同款镜像头图，继续观看信息压在镜像渐隐上。
 struct VideoLibraryView: View {
     @StateObject private var hub = MediaHub.shared
     @StateObject private var watchProgress = MediaWatchProgressStore.shared
@@ -26,7 +26,7 @@ struct VideoLibraryView: View {
         NavigationStack {
             GeometryReader { proxy in
                 ZStack {
-                    Color.black.ignoresSafeArea()
+                    Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                     if sourceVideos.isEmpty {
                         emptyState
                     } else {
@@ -43,12 +43,11 @@ struct VideoLibraryView: View {
                         .ignoresSafeArea(edges: .top)
                     }
                 }
-                .environment(\.colorScheme, .dark)
             }
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarColorScheme(heroToolbarColorScheme, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     sourceMenu
@@ -131,6 +130,11 @@ struct VideoLibraryView: View {
         return "全部媒体源"
     }
 
+    /// 头图在工作时导航栏图标压在图片上，用白色；媒体库为空时回到系统默认配色。
+    private var heroToolbarColorScheme: ColorScheme? {
+        sourceVideos.isEmpty ? nil : .dark
+    }
+
     private var searchButton: some View {
         Button {
             showSearch = true
@@ -158,14 +162,30 @@ struct VideoLibraryView: View {
                 HStack(spacing: 6) {
                     ForEach(featuredVideos.indices, id: \.self) { index in
                         Capsule()
-                            .fill(index == featuredIndex ? Color.white : Color.white.opacity(0.35))
+                            .fill(index == featuredIndex ? Color.primary : Color.primary.opacity(0.3))
                             .frame(width: index == featuredIndex ? 18 : 6, height: 6)
                     }
                 }
                 .padding(.bottom, 22)
                 .animation(.easeInOut(duration: 0.2), value: featuredIndex)
                 .accessibilityHidden(true)
+                .allowsHitTesting(false)
             }
+
+            // 与成员详情页的成员行一样，压在镜像渐隐上。
+            HStack(alignment: .firstTextBaseline) {
+                Text("继续观看")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Text("\(continueEntries.count) 部")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, featuredVideos.count > 1 ? 46 : 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
         }
         .frame(width: width, height: height)
     }
@@ -241,28 +261,17 @@ struct VideoLibraryView: View {
 
     private var continueWatchingRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("继续观看")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 8)
-                Text("\(continueEntries.count) 部")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.white.opacity(0.12), in: Capsule())
-            }
-            .padding(.horizontal, 20)
-
             if continueEntries.isEmpty {
                 Text("开始播放后，这里会记录观看进度")
                     .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.58))
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
-                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(
+                        Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    )
                     .padding(.horizontal, 20)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -342,7 +351,7 @@ private struct MediaReflectionHeroImage: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
-                Color.black
+                Color.clear
                 if let composite {
                     Image(uiImage: composite)
                         .resizable()
@@ -351,7 +360,7 @@ private struct MediaReflectionHeroImage: View {
                 } else {
                     Image(systemName: "film")
                         .font(.system(size: 42, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.25))
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -433,12 +442,12 @@ private struct ContinueWatchingCard: View {
 
             Text(item.displayTitle)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
 
             Text(subtitle)
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.58))
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
         .frame(width: 170, alignment: .leading)

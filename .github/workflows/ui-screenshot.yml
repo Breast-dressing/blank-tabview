@@ -44,7 +44,7 @@ jobs:
           xcrun simctl bootstatus "iPhone 18 Pro" -b
           xcrun simctl install booted "$APP"
           xcrun simctl io booted screenshot build/shot-before.png || true
-          for tab in home profile search; do
+          for tab in profile video music photos; do
             xcrun simctl terminate booted com.breastdressing.blanktabview || true
             xcrun simctl launch booted com.breastdressing.blanktabview -startTab "$tab" 2>&1 | tee "build/launch-$tab.txt"
             sleep 9

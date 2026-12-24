@@ -17,14 +17,6 @@ struct RootTabView: View {
             Tab(AppTab.photos.title, systemImage: AppTab.photos.systemImage, value: .photos) {
                 PhotoLibraryView()
             }
-            Tab(AppTab.home.title, systemImage: AppTab.home.systemImage, value: .home) {
-                HomePage()
-            }
-            Tab(value: AppTab.search, role: .prominent) {
-                SearchPage()
-            } label: {
-                Label(AppTab.search.title, systemImage: AppTab.search.systemImage)
-            }
         }
         // 仅用于 CI 截图核对：-demoSources 时直接展示媒体源管理页。
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoSources"))) {
