@@ -172,7 +172,7 @@ struct VideoLibraryView: View {
 
     private func heroPage(_ item: MediaItem, width: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            MediaReflectionHeroImage(source: item.backdropImageSource)
+            MediaReflectionHeroImage(source: item.primaryImageSource ?? item.backdropImageSource)
 
             heroGradient
                 .allowsHitTesting(false)
@@ -226,10 +226,7 @@ struct VideoLibraryView: View {
             stops: [
                 .init(color: .black.opacity(0.5), location: 0.0),
                 .init(color: .black.opacity(0.05), location: 0.18),
-                .init(color: .clear, location: 0.4),
-                .init(color: .clear, location: 0.68),
-                .init(color: .black.opacity(0.28), location: 0.78),
-                .init(color: .black.opacity(0.5), location: 1.0)
+                .init(color: .clear, location: 0.38)
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -363,13 +360,26 @@ private struct MediaReflectionHeroImage: View {
         }
         .task(id: source) {
             guard let source,
-                  let image = await MediaImageStore.image(for: source),
-                  let reflection = HeroReflection.heroComposite(of: image) else {
+                  let image = await MediaImageStore.image(for: source) else {
+                composite = nil
+                return
+            }
+            let prepared = Self.topSquareCrop(image) ?? image
+            guard let reflection = HeroReflection.heroComposite(of: prepared) else {
                 composite = nil
                 return
             }
             composite = reflection
         }
+    }
+
+    /// 海报取顶部方形（避开海报底部自带的片名），作为成员详情头图同款的方形主图。
+    private static func topSquareCrop(_ image: UIImage) -> UIImage? {
+        guard let cg = image.cgImage else { return nil }
+        let side = min(cg.width, cg.height)
+        let rect = CGRect(x: (cg.width - side) / 2, y: 0, width: side, height: side)
+        guard let cropped = cg.cropping(to: rect) else { return nil }
+        return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
     }
 }
 

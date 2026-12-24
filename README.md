@@ -5,7 +5,7 @@ SwiftUI 工程：`TabView` 六页（我的、视频、音乐、图片、首页�
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
 | 我的 | `Pages/ProfilePage.swift` | 左上角标题“我的” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情 |
-| 视频 | `Features/Media/VideoLibraryView.swift` | 全出血沉浸式主推、分页指示、「继续观看」、全部影片、详情与 AVKit 播放，自动匹配海报 / 简介 / 评分 |
+| 视频 | `Features/Media/VideoLibraryView.swift` | 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、分页指示、「继续观看」、全部影片、详情与 AVKit 播放，自动匹配海报 / 简介 / 评分 |
 | 音乐 | `Features/Media/MusicLibraryView.swift` | 专辑、歌曲列表、迷你播放器与正在播放页 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 | 首页 | `Pages/HomePage.swift` | 左上角标题“首页”，其余空白（位于「更多」） |
@@ -62,7 +62,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 三个媒体标签均为可见的一级标签；首页和搜索仍是空白占位，放在系统「更多」中。
 
-视频页采用沉浸式影视首页：主推头图复用成员详情页同款的「方形主图 + 镜像模糊渐变」效果（`HeroReflection.heroComposite`，`FanMedalHero.aspect`），头图铺满顶部并延伸到状态栏下方，主图下缘叠加居中片名 / 评分 / 类型 / 简介，镜像渐变区放分页点；顶部使用原生 SwiftUI 工具栏按钮：左侧数据源菜单可筛选数据源、管理媒体源和触发扫描，右侧搜索按钮打开原生 `.searchable` 搜索页。头图下方第一行是「继续观看」，按最近播放排序，显示已观看时间、进度条和相对时间；播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
+视频页采用沉浸式影视首页：主推头图复用成员详情页同款的「海报顶部方形主图 + 镜像模糊渐变」效果（`HeroReflection.heroComposite`，`FanMedalHero.aspect`），头图铺满顶部并延伸到状态栏下方，主图下缘叠加居中片名 / 评分 / 类型 / 简介，镜像渐变区放分页点；顶部使用原生 SwiftUI 工具栏按钮：左侧数据源菜单可筛选数据源、管理媒体源和触发扫描，右侧搜索按钮打开原生 `.searchable` 搜索页。头图下方第一行是「继续观看」，按最近播放排序，显示已观看时间、进度条和相对时间；播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
 
 | 能力 | 文件 |
 | --- | --- |
