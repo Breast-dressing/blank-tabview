@@ -43,8 +43,9 @@ struct VideoLibraryView: View {
                     }
                 }
             }
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(AppTab.video.title)
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbarTitleLeading()
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(heroToolbarColorScheme, for: .navigationBar)
             .toolbar {
@@ -652,27 +653,37 @@ struct VideoDetailView: View {
     @State private var showDemoAlert = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                artwork
-                titleBlock
-                actionBlock
-                Text(item.overview ?? "暂无简介")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-                fileInfo
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    detailHero(width: proxy.size.width)
+
+                    VStack(alignment: .leading, spacing: 18) {
+                        if !detailMetaText.isEmpty {
+                            Text(detailMetaText)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        actionBlock
+                        overviewSection
+                        fileInfo
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 18)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 28)
+            .scrollIndicators(.hidden)
+            .ignoresSafeArea(edges: .top)
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         }
-        .scrollIndicators(.hidden)
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle(item.displayTitle)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.light, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .fullScreenCover(isPresented: $showPlayer) {
             VideoPlayerScreen(player: player, item: item)
         }
@@ -686,66 +697,92 @@ struct VideoDetailView: View {
         }
     }
 
-    private var artwork: some View {
-        ZStack(alignment: .center) {
-            MediaThumbnail(source: item.backdropImageSource, symbol: "film", contentMode: .fill)
-                .frame(height: 220)
-                .frame(maxWidth: .infinity)
-                .clipped()
-            LinearGradient(
-                colors: [.black.opacity(0.1), .black.opacity(0.55)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            Button {
-                startPlayback()
-            } label: {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 64, height: 64)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.4), lineWidth: 1))
+    /// 详情页顶部：与影视页相同的海报顶部方形封面 + 镜像渐隐。
+    private func detailHero(width: CGFloat) -> some View {
+        let mirrorHeight = width * FanMedalHero.fadeScale
+        let source = item.primaryImageSource ?? item.backdropImageSource
+        return ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                Color.clear.frame(width: width, height: width)
+                MediaHeroMirror(source: source)
+                    .frame(width: width, height: mirrorHeight)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("播放")
+            .frame(width: width, alignment: .top)
+            .allowsHitTesting(false)
+
+            ZStack(alignment: .bottom) {
+                MediaHeroSquareImage(source: source)
+                    .frame(width: width, height: width)
+                    .clipped()
+
+                detailHeroGradient
+
+                VStack(spacing: 10) {
+                    HStack(spacing: 8) {
+                        if let rating = item.ratingText {
+                            MediaRatingBadge(rating: rating)
+                        }
+                        if let year = item.year {
+                            Text(year)
+                        }
+                        if let runtime = runtimeText {
+                            Text(runtime)
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.9))
+
+                    Text(item.displayTitle)
+                        .font(.system(size: 34, weight: .bold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(width: max(width - 60, 200))
+                .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .bottom)
+            }
+            .frame(width: width, height: width)
         }
-        .frame(height: 220)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .frame(width: width, height: width + mirrorHeight)
     }
 
-    private var titleBlock: some View {
+    private var detailHeroGradient: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .black.opacity(0.45), location: 0.0),
+                .init(color: .clear, location: 0.24),
+                .init(color: .clear, location: 0.55),
+                .init(color: .black.opacity(0.55), location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private var detailMetaText: String {
+        var parts: [String] = []
+        if let showTitle = item.showTitle,
+           let season = item.season,
+           let episode = item.episode {
+            parts.append("\(showTitle) · 第\(season)季 第\(episode)集")
+        }
+        if !item.genres.isEmpty {
+            parts.append(item.genres.joined(separator: " · "))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var overviewSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(item.displayTitle)
-                .font(.title.weight(.bold))
-            HStack(spacing: 8) {
-                if let rating = item.ratingText {
-                    MediaRatingBadge(rating: rating)
-                }
-                if let year = item.year {
-                    Text(year)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-                if let runtime = runtimeText {
-                    Text(runtime)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if let showTitle = item.showTitle,
-                   let season = item.season,
-                   let episode = item.episode {
-                    Text("\(showTitle) · 第\(season)季 第\(episode)集")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            if !item.genres.isEmpty {
-                Text(item.genres.joined(separator: " · "))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+            MediaSectionTitle(title: "简介")
+            Text(item.overview ?? "暂无简介")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
