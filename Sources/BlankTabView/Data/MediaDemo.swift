@@ -51,6 +51,28 @@ enum MediaDemo {
         videos + audios + images
     }()
 
+    /// 演示截图用的「继续观看」进度，按最近播放时间排序。
+    static let watchProgress: [String: MediaWatchProgress] = {
+        let now = Date()
+        return [
+            "demo-video-5": MediaWatchProgress(
+                position: 1080,
+                duration: 3300,
+                updatedAt: now.addingTimeInterval(-70)
+            ),
+            "demo-video-1": MediaWatchProgress(
+                position: 4830,
+                duration: 10140,
+                updatedAt: now.addingTimeInterval(-190)
+            ),
+            "demo-video-3": MediaWatchProgress(
+                position: 1338,
+                duration: 9960,
+                updatedAt: now.addingTimeInterval(-3700)
+            )
+        ]
+    }()
+
     private static func day(_ daysAgo: Int) -> Date {
         Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date()) ?? Date()
     }

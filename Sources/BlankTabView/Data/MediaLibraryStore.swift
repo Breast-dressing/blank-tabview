@@ -16,6 +16,10 @@ enum MediaLibraryStore {
         directory.appendingPathComponent("library.json")
     }
 
+    private static var watchProgressURL: URL {
+        directory.appendingPathComponent("watch-progress.json")
+    }
+
     static func load() -> MediaLibraryData {
         guard let data = try? Data(contentsOf: fileURL) else { return MediaLibraryData() }
         let decoder = JSONDecoder()
@@ -29,6 +33,21 @@ enum MediaLibraryStore {
         encoder.outputFormatting = [.sortedKeys]
         guard let data = try? encoder.encode(library) else { return }
         try? data.write(to: fileURL, options: .atomic)
+    }
+
+    static func loadWatchProgress() -> [String: MediaWatchProgress] {
+        guard let data = try? Data(contentsOf: watchProgressURL) else { return [:] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try? decoder.decode([String: MediaWatchProgress].self, from: data)) ?? [:]
+    }
+
+    static func saveWatchProgress(_ progress: [String: MediaWatchProgress]) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(progress) else { return }
+        try? data.write(to: watchProgressURL, options: .atomic)
     }
 }
 

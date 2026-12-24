@@ -133,6 +133,15 @@ enum MediaFormat {
         if hours > 0 { return "\(hours) 小时 \(mins) 分钟" }
         return "\(mins) 分钟"
     }
+
+    static func relativeTime(since date: Date, now: Date = Date()) -> String {
+        let seconds = max(0, now.timeIntervalSince(date))
+        if seconds < 60 { return "刚刚" }
+        if seconds < 3600 { return "\(Int(seconds / 60))分钟前" }
+        if seconds < 86_400 { return "\(Int(seconds / 3600))小时前" }
+        if seconds < 2_592_000 { return "\(Int(seconds / 86_400))天前" }
+        return "\(Int(seconds / 2_592_000))个月前"
+    }
 }
 
 /// 三个媒体页共用的工具栏按钮：打开媒体源管理。

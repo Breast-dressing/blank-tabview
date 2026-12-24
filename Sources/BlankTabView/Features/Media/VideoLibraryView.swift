@@ -1,55 +1,51 @@
 import AVKit
+import Combine
 import SwiftUI
 
-/// 视频页：影视应用首页（主推大图 + 最近添加横排 + 全部影片列表）。
+/// 视频页：沉浸式影视首页（全出血主推 + 继续观看 + 全部影片列表）。
 struct VideoLibraryView: View {
     @StateObject private var hub = MediaHub.shared
+    @StateObject private var watchProgress = MediaWatchProgressStore.shared
     @State private var selected: MediaItem?
     @State private var showSources = false
+    @State private var featuredIndex = 0
+
+    private var featuredVideos: [MediaItem] {
+        Array(hub.videos.prefix(3))
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                if hub.videos.isEmpty {
-                    MediaEmptyState(
-                        icon: "film.stack",
-                        title: "还没有视频",
-                        message: "连接群晖、威联通、Nextcloud、AList 等 WebDAV 服务，或通过系统「文件」添加 NAS 共享与网盘文件夹，App 会自动扫描视频并匹配海报、简介与评分。",
-                        actionTitle: "连接网盘 / NAS",
-                        action: { showSources = true }
-                    )
-                } else {
-                    LazyVStack(alignment: .leading, spacing: 22) {
-                        if let featured = hub.videos.first {
-                            featuredCard(featured)
-                        }
-                        recentRow
-                        allRow
-                        if !hub.metadataStatus.isEmpty {
-                            HStack(spacing: 8) {
-                                ProgressView()
-                                Text(hub.metadataStatus)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+            GeometryReader { proxy in
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    if hub.videos.isEmpty {
+                        emptyState
+                    } else {
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 24) {
+                                immersiveHero(height: heroHeight(proxy.size.height))
+                                continueWatchingRow
+                                allRow
+                                metadataStatus
                             }
-                            .padding(.horizontal, 20)
+                            .padding(.bottom, 28)
                         }
+                        .scrollIndicators(.hidden)
+                        .ignoresSafeArea(edges: .top)
                     }
-                    .padding(.vertical, 8)
                 }
+                .environment(\.colorScheme, .dark)
             }
-            .scrollIndicators(.hidden)
-            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-            .navigationTitle("视频")
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSources = true
-                    } label: {
-                        Image(systemName: "externaldrive")
-                    }
-                    .accessibilityLabel("媒体源")
-                }
+                ToolbarItem(placement: .topBarLeading) { sourceButton }
+                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                    .sharedBackgroundVisibility(.hidden)
             }
             .navigationDestination(item: $selected) { item in
                 VideoDetailView(item: item)
@@ -64,92 +60,217 @@ struct VideoLibraryView: View {
                     selected = hub.videos.first
                 }
             }
+            .onChange(of: hub.videos.count) { _, newCount in
+                if featuredIndex >= max(1, min(newCount, 3)) {
+                    featuredIndex = 0
+                }
+            }
         }
     }
 
-    // MARK: - 主推
+    // MARK: - 工具栏
 
-    private func featuredCard(_ item: MediaItem) -> some View {
+    private var sourceButton: some View {
         Button {
-            selected = item
+            showSources = true
         } label: {
-            ZStack(alignment: .bottomLeading) {
-                MediaThumbnail(source: item.backdropImageSource, symbol: "film", contentMode: .fill)
-                    .frame(height: 232)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
-
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.85)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        if let rating = item.ratingText {
-                            MediaRatingBadge(rating: rating)
-                        }
-                        if let year = item.year {
-                            Text(year)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.85))
-                        }
-                        if let genre = item.genres.first {
-                            Text(genre)
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.75))
-                        }
-                    }
-                    Text(item.displayTitle)
-                        .font(.title.weight(.bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    if let overview = item.overview, !overview.isEmpty {
-                        Text(overview)
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.8))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-                .padding(18)
+            HStack(spacing: 6) {
+                Image(systemName: "play.rectangle.fill")
+                    .foregroundStyle(Color.green)
+                Text(activeSourceLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .bold))
+                    .opacity(0.8)
             }
-            .frame(height: 232)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(12)
-                    .background(.black.opacity(0.45), in: Circle())
-                    .padding(14)
-            }
-            .padding(.horizontal, 20)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.black.opacity(0.35), in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("媒体源")
     }
 
-    // MARK: - 最近添加
+    private var activeSourceLabel: String {
+        if hub.connections.count == 1, let only = hub.connections.first {
+            return only.name
+        }
+        return hub.connections.isEmpty ? "媒体源" : "全部媒体源"
+    }
 
-    private var recentRow: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            MediaSectionTitle(title: "最近添加", subtitle: "从你的 NAS 与网盘自动发现")
-                .padding(.horizontal, 20)
+    private var moreMenu: some View {
+        Menu {
+            if !hub.isDemoMode {
+                Button {
+                    Task { await hub.scanAll(force: true) }
+                } label: {
+                    Label("扫描全部媒体源", systemImage: "arrow.clockwise")
+                }
+            }
+            Button {
+                showSources = true
+            } label: {
+                Label("媒体源管理", systemImage: "externaldrive")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(.black.opacity(0.35), in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 0.5))
+        }
+        .accessibilityLabel("更多操作")
+    }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(hub.videos) { item in
-                        Button {
-                            selected = item
-                        } label: {
-                            VideoPosterCard(item: item)
-                        }
-                        .buttonStyle(.plain)
+    // MARK: - 沉浸式主推
+
+    private func heroHeight(_ availableHeight: CGFloat) -> CGFloat {
+        min(max(availableHeight * 0.70, 470), 560)
+    }
+
+    private func immersiveHero(height: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            TabView(selection: $featuredIndex) {
+                ForEach(Array(featuredVideos.enumerated()), id: \.element.id) { index, item in
+                    heroPage(item)
+                        .tag(index)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: height)
+
+            if featuredVideos.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(featuredVideos.indices, id: \.self) { index in
+                        Capsule()
+                            .fill(index == featuredIndex ? Color.white : Color.white.opacity(0.35))
+                            .frame(width: index == featuredIndex ? 18 : 6, height: 6)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.bottom, 22)
+                .animation(.easeInOut(duration: 0.2), value: featuredIndex)
+                .accessibilityHidden(true)
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func heroPage(_ item: MediaItem) -> some View {
+        ZStack(alignment: .bottom) {
+            MediaThumbnail(source: item.backdropImageSource, symbol: "film", contentMode: .fill)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+
+            heroGradient
+                .allowsHitTesting(false)
+
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    if let rating = item.ratingText {
+                        MediaRatingBadge(rating: rating)
+                    }
+                    if let year = item.year {
+                        Text(year)
+                    }
+                    if !item.genres.isEmpty {
+                        Text(item.genres.prefix(2).joined(separator: " / "))
+                    }
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white.opacity(0.9))
+
+                Text(item.displayTitle)
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+
+                if let overview = item.overview, !overview.isEmpty {
+                    Text(overview)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.84))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 30)
+            .padding(.bottom, 54)
+            .frame(maxWidth: .infinity, alignment: .bottom)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            selected = item
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var heroGradient: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .black.opacity(0.5), location: 0.0),
+                .init(color: .black.opacity(0.05), location: 0.2),
+                .init(color: .clear, location: 0.42),
+                .init(color: .black.opacity(0.5), location: 0.68),
+                .init(color: .black, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    // MARK: - 继续观看
+
+    private var continueEntries: [ContinueWatchingEntry] {
+        watchProgress.continueEntries(from: hub.videos)
+    }
+
+    private var continueWatchingRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("继续观看")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 8)
+                Text("\(continueEntries.count) 部")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.white.opacity(0.12), in: Capsule())
+            }
+            .padding(.horizontal, 20)
+
+            if continueEntries.isEmpty {
+                Text("开始播放后，这里会记录观看进度")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.58))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(.horizontal, 20)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(continueEntries) { entry in
+                            Button {
+                                selected = entry.item
+                            } label: {
+                                ContinueWatchingCard(item: entry.item, progress: entry.progress)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
             }
         }
     }
@@ -174,33 +295,107 @@ struct VideoLibraryView: View {
             .padding(.horizontal, 20)
         }
     }
+
+    // MARK: - 状态
+
+    @ViewBuilder
+    private var metadataStatus: some View {
+        if !hub.metadataStatus.isEmpty {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text(hub.metadataStatus)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private var emptyState: some View {
+        ScrollView {
+            MediaEmptyState(
+                icon: "film.stack",
+                title: "还没有视频",
+                message: "连接群晖、威联通、Nextcloud、AList 等 WebDAV 服务，或通过系统「文件」添加 NAS 共享与网盘文件夹，App 会自动扫描视频并匹配海报、简介与评分。",
+                actionTitle: "连接网盘 / NAS",
+                action: { showSources = true }
+            )
+            .padding(.top, 24)
+        }
+        .scrollIndicators(.hidden)
+    }
 }
 
-private struct VideoPosterCard: View {
+private struct ContinueWatchingCard: View {
     let item: MediaItem
+    let progress: MediaWatchProgress
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            ZStack(alignment: .topTrailing) {
-                MediaThumbnail(source: item.primaryImageSource, symbol: "film", contentMode: .fill)
-                    .frame(width: 132, height: 198)
+            ZStack(alignment: .bottom) {
+                MediaThumbnail(source: item.backdropImageSource, symbol: "film", contentMode: .fill)
+                    .frame(width: 170, height: 96)
                     .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                if let rating = item.ratingText {
-                    MediaRatingBadge(rating: rating)
-                        .padding(8)
+
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.75)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Spacer(minLength: 0)
+                    HStack(spacing: 5) {
+                        Text("已观看 \(MediaFormat.duration(progress.position))")
+                        Spacer(minLength: 2)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 9, weight: .bold))
+                        Spacer(minLength: 2)
+                        Text(MediaFormat.relativeTime(since: progress.updatedAt))
+                    }
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.28))
+                            Capsule()
+                                .fill(.white)
+                                .frame(width: proxy.size.width * progress.fraction)
+                        }
+                    }
+                    .frame(height: 3)
                 }
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
+                .padding(.top, 26)
             }
+            .frame(width: 170, height: 96)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
             Text(item.displayTitle)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.primary)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
                 .lineLimit(1)
-            Text(item.subtitle ?? item.genres.prefix(2).joined(separator: " · "))
+
+            Text(subtitle)
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.58))
                 .lineLimit(1)
         }
-        .frame(width: 132, alignment: .leading)
+        .frame(width: 170, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var subtitle: String {
+        if let season = item.season, let episode = item.episode {
+            return "第\(season)季 · 第\(episode)集"
+        }
+        if let year = item.year {
+            return year
+        }
+        return item.genres.prefix(2).joined(separator: " · ")
     }
 }
 
@@ -289,8 +484,10 @@ struct VideoDetailView: View {
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .navigationTitle(item.displayTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.light, for: .navigationBar)
         .fullScreenCover(isPresented: $showPlayer) {
-            VideoPlayerScreen(player: player)
+            VideoPlayerScreen(player: player, item: item)
         }
         .sheet(isPresented: $showSources) {
             MediaSourcesView()
@@ -425,16 +622,27 @@ struct VideoDetailView: View {
             showDemoAlert = true
             return
         }
+        let savedPosition = MediaWatchProgressStore.shared.position(for: item.id)
         let newPlayer = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+        if savedPosition > 5 {
+            newPlayer.seek(to: CMTime(seconds: savedPosition, preferredTimescale: 600))
+        }
         player = newPlayer
         showPlayer = true
         newPlayer.play()
+        MediaWatchProgressStore.shared.record(
+            itemID: item.id,
+            position: max(savedPosition, 1),
+            duration: item.duration ?? 0
+        )
     }
 }
 
 private struct VideoPlayerScreen: View {
     let player: AVPlayer?
+    let item: MediaItem
     @Environment(\.dismiss) private var dismiss
+    private let progressTicker = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -456,5 +664,26 @@ private struct VideoPlayerScreen: View {
             .padding(16)
             .accessibilityLabel("关闭播放")
         }
+        .onReceive(progressTicker) { _ in
+            saveProgress()
+        }
+        .onDisappear {
+            saveProgress()
+        }
+    }
+
+    private func saveProgress() {
+        guard let player else { return }
+        let current = player.currentTime().seconds
+        guard current.isFinite, current > 0.5 else { return }
+        var duration = player.currentItem?.duration.seconds ?? 0
+        if !duration.isFinite || duration <= 0 {
+            duration = item.duration ?? 0
+        }
+        MediaWatchProgressStore.shared.record(
+            itemID: item.id,
+            position: current,
+            duration: duration
+        )
     }
 }

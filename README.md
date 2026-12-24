@@ -5,7 +5,7 @@ SwiftUI 工程：`TabView` 六页（我的、视频、音乐、图片、首页�
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
 | 我的 | `Pages/ProfilePage.swift` | 左上角标题“我的” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情 |
-| 视频 | `Features/Media/VideoLibraryView.swift` | 影视首页、详情页与 AVKit 播放，自动匹配海报 / 简介 / 评分 |
+| 视频 | `Features/Media/VideoLibraryView.swift` | 全出血沉浸式主推、分页指示、「继续观看」、全部影片、详情与 AVKit 播放，自动匹配海报 / 简介 / 评分 |
 | 音乐 | `Features/Media/MusicLibraryView.swift` | 专辑、歌曲列表、迷你播放器与正在播放页 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 | 首页 | `Pages/HomePage.swift` | 左上角标题“首页”，其余空白（位于「更多」） |
@@ -62,6 +62,8 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 三个媒体标签均为可见的一级标签；首页和搜索仍是空白占位，放在系统「更多」中。
 
+视频页采用沉浸式影视首页：主推大图铺满顶部并延伸到状态栏下方，叠加渐变、居中片名 / 评分 / 类型 / 简介与分页点；上方悬浮媒体源胶囊和更多操作菜单。头图下方第一行是「继续观看」，按最近播放排序，显示已观看时间、进度条和相对时间；播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
+
 | 能力 | 文件 |
 | --- | --- |
 | 媒体源 / 媒体条目 / 预设 | `Data/MediaModels.swift` |
@@ -102,7 +104,7 @@ CI 由 [ios-ci-workflows](https://github.com/wenjinliuu/ios-ci-workflows) 的约
 - 工具链：`/Applications/Xcode_27.2.app`，iOS 27.2 SDK，模拟器 iPhone 18 Pro (iOS 27.2)
 - 工程：XcodeGen 2.46.0 生成 `BlankTabView.xcodeproj`（`.xcodeproj` 不提交）
 - 产物：Release、**无签名** `BlankTabView-unsigned.ipa`，上传到 Actions artifact `unsigned-ipa` 与 Release `unsigned-ipa`（构建日志在 Release `ci-logs`）
-- 测试：46 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析，以及媒体类型识别、文件名解析、图片缓存键与 WebDAV XML 解析
+- 测试：47 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析，以及媒体类型识别、文件名解析、图片缓存键、WebDAV XML 解析与观看进度比例 / 相对时间
 
 本地不需要 Mac；改代码 push 后读 Actions 的 Build & Test 报告。
 

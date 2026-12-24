@@ -79,4 +79,26 @@ final class MediaTests: XCTestCase {
         XCTAssertEqual(entries[2].name, "Media")
         XCTAssertTrue(entries[2].isDirectory)
     }
+
+    func testWatchProgressFractionsAndRelativeTime() {
+        let now = Date(timeIntervalSince1970: 10_000)
+        let progress = MediaWatchProgress(position: 300, duration: 1200, updatedAt: now)
+        XCTAssertEqual(progress.fraction, 0.25, accuracy: 0.0001)
+        XCTAssertFalse(progress.isFinished)
+        XCTAssertTrue(
+            MediaWatchProgress(position: 1140, duration: 1200, updatedAt: now).isFinished
+        )
+        XCTAssertEqual(
+            MediaFormat.relativeTime(since: now.addingTimeInterval(-125), now: now),
+            "2分钟前"
+        )
+        XCTAssertEqual(
+            MediaFormat.relativeTime(since: now.addingTimeInterval(-45), now: now),
+            "刚刚"
+        )
+        XCTAssertEqual(
+            MediaFormat.relativeTime(since: now.addingTimeInterval(-3700), now: now),
+            "1小时前"
+        )
+    }
 }
