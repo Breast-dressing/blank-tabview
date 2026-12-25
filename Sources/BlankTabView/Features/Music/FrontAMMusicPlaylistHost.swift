@@ -200,7 +200,7 @@ final class FrontAMMusicPlaylistBridge: FrontAMPlaylistSource {
     }
 
     func displayArtwork(of playlist: LibraryPlaylistItem) -> Artwork {
-        if case .missing = playlist.artwork, let source = playlist(id: playlist.id) {
+        if case .missing = playlist.artwork, let source = self.playlist(playlist.id) {
             return source.artwork
         }
         return playlist.artwork

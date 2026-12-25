@@ -6,7 +6,7 @@ SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每�
 | --- | --- | --- |
 | 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
 | 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、SwiftUI 原生 page 分页指示器（图片内底部）、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、从主图下缘开始压在镜像上的「继续观看」区域、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
-| 音乐 | `Features/Music/MusicLibraryView.swift` | NeoMusic 风格的发现 / 资料库、在线歌曲与歌单、搜索、全屏播放器、逐行歌词、歌单详情、用户歌单与本 / 在线统一播放 |
+| 音乐 | `Features/Music/MusicLibraryView.swift` | NeoMusic 的发现 / 资料库入口与在线歌曲、搜索、用户歌单；全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，歌单页直接使用 FrontAMPages 原版组件 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
 - 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
@@ -78,23 +78,31 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 - **登录信息**：WebDAV 密码只存 Keychain；索引文件存 Application Support，图片缓存存 Caches。
 - **媒体源管理**：三个媒体页右上角的驱动器按钮打开「媒体源」页，可添加、删除连接并查看扫描进度。
 
-> 说明：百度 / 阿里 / 夸克等网盘的官方直连接口需要开发者应用与 OAuth，本项目通过 AList / WebDAV 聚合网关或系统文件提供方访问；SMB 也由系统「文件」App 连接后选择文件夹。项目内没有引入第三方开源库。
+> 说明：百度 / 阿里 / 夸克等网盘的官方直连接口需要开发者应用与 OAuth，本项目通过 AList / WebDAV 聚合网关或系统文件提供方访问；SMB 也由系统「文件」App 连接后选择文件夹。媒体库模块没有引入第三方开源库；音乐页使用的 FrontAM 依赖见下文。
 
-## 音乐页（NeoMusic 风格改造）
+## 音乐页（NeoMusic 原始音乐模块接入）
 
-音乐页参考 [NeoMusic](https://github.com/Fab1e2000/NeoMusic) 的界面结构和交互：顶部保持与首页一致的左对齐大标题「音乐」，右侧是原生搜索与更多菜单；页内用原生分段控件切换「发现 / 资料库」。发现页展示推荐歌单横向大卡片、歌单卡片和新歌速递；资料库展示喜爱歌曲、用户歌单、本地专辑与全部歌曲；底部是悬浮的 Material 迷你播放器。详情与截图入口见 `Features/Music/`。
+音乐页现在**直接接入了 NeoMusic 使用的原始 SwiftUI 音乐模块**，不是在工程内重新仿写播放器和歌单：
+
+- 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM) `0.4.4`（`project.yml` 的 `packages`）。
+- 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
+- 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
+- 本应用仍保留自己的四标签框架、「音乐」发现 / 资料库外框、迷你播放器、搜索和本地 / 在线队列引擎；新增的 `FrontAMMusicHost.swift` 与 `FrontAMMusicPlaylistHost.swift` 只做数据源和播放状态适配。
+- 未嵌入 NeoMusic 的整套 AppShell、账号登录、FFmpegAudio / AudioTags 本地音频引擎和 Nuke 图片管线。
 
 | 能力 | 实现 |
 | --- | --- |
 | 在线数据 | 免登录网易云公开接口：推荐歌单、新歌、搜索歌曲 / 歌单、歌单详情、歌词、免费歌曲播放地址（`Features/Music/NeteaseMusicAPI.swift`） |
-| 播放器 | 全屏暗色、模糊封面背景、原生 Slider 进度 / 音量、收藏 / 更多、上一首 / 播放暂停 / 下一首、随机 / 循环、队列、歌词入口；本地与在线曲目共用一个 AVPlayer 队列与状态（`MusicPlayerStore.swift`、`MusicNowPlayingView.swift`） |
-| 歌词 | LRC 多时间戳、`[offset:ms]`、翻译合并；逐行高亮、自动滚动、当前行翻译；来源为演示歌词、网易云歌词或本地同目录 `.lrc`（`MusicLyrics.swift`） |
-| 歌单 | 在线歌单按需加载；本地专辑、喜爱歌曲和用户歌单复用同一详情页；可新建歌单、从歌曲菜单添加 / 移除；喜爱与歌单持久化到 Application Support 的 `Music/`（`MusicPlaylistDetailView.swift`、`MusicLibraryStore.swift`） |
+| 播放器 | 直接使用 FrontAM 原版 `FullScreenPlayerView`（含原版歌词页、队列页、收藏与菜单）；`FrontAMMusicHost.swift` 把原有 AVPlayer 队列适配成 `PlayerPlaybackSource`，并注入歌词、封面、收藏和「加入歌单」服务 |
+| 歌词 | LRC 多时间戳、`[offset:ms]`、翻译合并仍由本应用解析；原版 FrontAM 歌词页负责渲染、逐行高亮与滚动（`FrontAMMusicHost.swift`、`MusicLyrics.swift`） |
+| 歌单 | 直接使用 FrontAMPages 原版 `PlaylistDetailView`；`FrontAMMusicPlaylistHost.swift` 把喜爱歌曲、本地专辑、用户歌单、在线歌单和播放队列适配为 `FrontAMPlaylistSource`；原版列表、菜单和编辑入口可用；喜爱与歌单持久化到 Application Support 的 `Music/` |
 | 搜索 | 原生 `.searchable` + 歌曲 / 歌单 search scope，350ms 防抖；演示模式在本地演示目录搜索（`MusicSearchView.swift`） |
 | 原生控件 | Toolbar / Picker / List / Button / Menu / Slider / ProgressView / ContentUnavailableView 等；只保留封面、模糊背景与占位渐变这类视觉合成 |
 | 演示启动参数 | `-demoMusic`（发现与迷你播放器）、`-demoMusicLibrary`、`-demoNowPlaying`、`-demoLyrics`、`-demoMusicPlaylist`；演示数据不访问网络 |
 
-**在线范围与限制**：当前只接入公开只读数据与免登录可播放的免费曲目；不包含网易云账号登录、付费 / VIP 曲目、云歌单写入与下载。VIP 或版权受限曲目会在播放时提示无可播地址。示范播放器与歌词在演示模式下使用内置定时模拟，用于截图与界面核对；真实本地 / 在线音源使用 AVPlayer。已开启 `UIBackgroundModes: audio`。界面与交互思路参考 NeoMusic（GPL-3.0），在线接口约定参考其公开实现；本实现未引入 FrontAM、FFmpegAudio、Nuke 等依赖，详见 `MUSIC-NOTICE.md`。
+**在线范围与限制**：当前只接入公开只读数据与免登录可播放的免费曲目；不包含网易云账号登录、付费 / VIP 曲目、云歌单写入与下载。VIP 或版权受限曲目会在播放时提示无可播地址。**在线数据层仍使用本应用原有的免登录公开接口实现**：NeoMusic 的在线播放 / 歌词 / 收藏写入等原始客户端依赖网易云登录凭据和账号层，按本次确认的「不嵌入账号登录」范围没有直接搬入。示范播放器与歌词在演示模式下使用内置定时模拟，用于截图与界面核对；真实本地 / 在线音源使用 AVPlayer。已开启 `UIBackgroundModes: audio`。
+
+**许可提示**：FrontAM 的 `FrontAMCore` / `FrontAMNavigation` / `FrontAMPages` 为 MIT；`FrontAMPlayer` 包含来自上游的 GPL-3.0 部分，链接 `FrontAM` 伞形产品时也会包含这些 GPL-3.0 部分。对外分发本应用时需按 GPL-3.0 处理相应义务，详见 `MUSIC-NOTICE.md` 与 FrontAM 包内的许可文件。
 
 ## 图表
 

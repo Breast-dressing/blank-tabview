@@ -105,8 +105,8 @@ final class FrontAMMusicPlayback: PlayerPlaybackSource, FrontAMTrackPlayback {
     var playbackSourceTitle: String? { "音乐" }
     var playbackSpectrum: (any FrontAMSpectrumSource)? { nil }
 
-    init(store: MusicPlayerStore = .shared) {
-        self.store = store
+    init(store: MusicPlayerStore? = nil) {
+        self.store = store ?? .shared
         store.objectWillChange
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
@@ -305,9 +305,9 @@ final class FrontAMFavoritesBridge {
     @ObservationIgnored private let library: MusicLibraryStore
     @ObservationIgnored private let adapter: FrontAMMusicPlayback
 
-    init(adapter: FrontAMMusicPlayback, library: MusicLibraryStore = .shared) {
+    init(adapter: FrontAMMusicPlayback, library: MusicLibraryStore? = nil) {
         self.adapter = adapter
-        self.library = library
+        self.library = library ?? .shared
         refresh()
         library.$favoriteTracks
             .sink { [weak self] tracks in
