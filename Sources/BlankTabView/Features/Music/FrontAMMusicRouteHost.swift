@@ -40,7 +40,7 @@ private struct FrontAMMusicPlaylistsCategoryView: View {
     }
 
     var body: some View {
-        PlaylistsPage(library: bridge)
+        PlaylistsListView(library: bridge)
             .environment(\.songMenuActions, bridge.songMenuActions)
             .environment(\.collectionMenuActions, bridge.collectionMenuActions)
             .environment(\.songRowPlayback, bridge.playback)

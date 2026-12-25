@@ -88,7 +88,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 - 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
 - 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
 - **首页 / 资料库**：`HomeFeedView` 与 `LibraryHomeView` 直接来自 `FrontAMPages`；原版快速动作卡片、推荐歌单 / 新歌内容架、置顶区、最近添加网格、分类行和工具栏保留。`FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift` 只负责把本应用的在线推荐、本地专辑、喜爱歌曲和用户歌单适配给这两个原版页面。
-- **资料库分类页**：分类行打开 FrontAMPages 原版 `PlaylistsPage`、`AlbumsGridView`、`SongsListView`、`ArtistsListView`；`FrontAMMusicRouteHost.swift` 只做路由分发。
+- **资料库分类页**：分类行打开 FrontAMPages 原版 `PlaylistsListView`、`AlbumsGridView`、`SongsListView`、`ArtistsListView`；`FrontAMMusicRouteHost.swift` 只做路由分发。
 - **在线数据**：在 `Features/Music/NeoMusicOnline/` 中适配使用 NeoMusic 原版的 `NeteaseAccountClient`、`NeteaseMusicClient` 与 `NeteaseSearchClient`（EAPI / WEAPI 加密传输、公开推荐、新歌、搜索、歌单详情、歌词与音源），只移除账号写入 / 下载等未使用函数，并以 `nil` credential 调用公开路径；不包含账号登录界面和登录状态。
 - 本应用仍保留自己的四标签框架、音乐页顶部的「主页 / 资料库」分段切换、迷你播放器、搜索和本地 / 在线队列引擎；新增的 `FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift`、`FrontAMMusicHost.swift`、`FrontAMMusicPlaylistHost.swift` 与 `FrontAMMusicRouteHost.swift` 只做数据源、播放状态和路由适配。
 - 未嵌入 NeoMusic 的整套 AppShell、账号登录、FFmpegAudio / AudioTags 本地音频引擎和 Nuke 图片管线。

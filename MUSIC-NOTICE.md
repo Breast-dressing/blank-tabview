@@ -7,7 +7,7 @@
 - **FrontAM 0.4.4** 通过 SwiftPM 引入（`project.yml` 的 `packages`）；工程链接 `FrontAM` 伞形产品。
 - **播放器、封面页、歌词页、播放队列**：直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`。原版播放控制、拖动手势、收藏 / 菜单、队列操作、歌词排版与滚动均来自该包。
 - **歌单详情**：直接使用 `FrontAMPages` 的 `PlaylistDetailView`。歌曲列表、排序、菜单、删除确认、添加音乐与编辑歌单界面来自该包。
-- **主页 / 资料库**：直接使用 `FrontAMPages` 的 `HomeFeedView` 与 `LibraryHomeView`。原版快速动作卡片、内容架、置顶集合、分类行、最近添加网格、导航标题和原生工具栏来自该包；`PlaylistsPage`、`AlbumsGridView`、`SongsListView`、`ArtistsListView` 用于资料库的分类入口。
+- **主页 / 资料库**：直接使用 `FrontAMPages` 的 `HomeFeedView` 与 `LibraryHomeView`。原版快速动作卡片、内容架、置顶集合、分类行、最近添加网格、导航标题和原生工具栏来自该包；`PlaylistsListView`、`AlbumsGridView`、`SongsListView`、`ArtistsListView` 用于资料库的分类入口。
 - **在线数据**：在 `Features/Music/NeoMusicOnline/` 中适配使用 [NeoMusic](https://github.com/Fab1e2000/NeoMusic) 原版的 `NeteaseAccountClient`（EAPI / WEAPI 加解密、Cookie 与设备 ID 请求处理）、`NeteaseMusicClient`（公开推荐、歌单详情、歌曲详情、新歌、音源与歌词）和 `NeteaseSearchClient`（搜索与元数据补全），以及对应的凭证 / 错误与歌曲 / 歌单模型。为放进本工程的 Swift 5 语言模式，移除了 `@concurrent` / `nonisolated` 修饰；移除了账号写入、下载、账号商店等未使用的函数；`stream` / `lyrics` 改为接受可选 credential，以便以公开路径调用。
 
 本应用只新增适配层：
