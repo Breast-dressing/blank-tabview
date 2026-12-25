@@ -6,7 +6,7 @@ SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每�
 | --- | --- | --- |
 | 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
 | 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、SwiftUI 原生 page 分页指示器（图片内底部）、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、从主图下缘开始压在镜像上的「继续观看」区域、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
-| 音乐 | `Features/Media/MusicLibraryView.swift` | 专辑、歌曲列表、迷你播放器与正在播放页 |
+| 音乐 | `Features/Music/MusicLibraryView.swift` | NeoMusic 风格的发现 / 资料库、在线歌曲与歌单、搜索、全屏播放器、逐行歌词、歌单详情、用户歌单与本 / 在线统一播放 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
 - 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
@@ -80,6 +80,22 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 > 说明：百度 / 阿里 / 夸克等网盘的官方直连接口需要开发者应用与 OAuth，本项目通过 AList / WebDAV 聚合网关或系统文件提供方访问；SMB 也由系统「文件」App 连接后选择文件夹。项目内没有引入第三方开源库。
 
+## 音乐页（NeoMusic 风格改造）
+
+音乐页参考 [NeoMusic](https://github.com/Fab1e2000/NeoMusic) 的界面结构和交互：顶部保持与首页一致的左对齐大标题「音乐」，右侧是原生搜索与更多菜单；页内用原生分段控件切换「发现 / 资料库」。发现页展示推荐歌单横向大卡片、歌单卡片和新歌速递；资料库展示喜爱歌曲、用户歌单、本地专辑与全部歌曲；底部是悬浮的 Material 迷你播放器。详情与截图入口见 `Features/Music/`。
+
+| 能力 | 实现 |
+| --- | --- |
+| 在线数据 | 免登录网易云公开接口：推荐歌单、新歌、搜索歌曲 / 歌单、歌单详情、歌词、免费歌曲播放地址（`Features/Music/NeteaseMusicAPI.swift`） |
+| 播放器 | 全屏暗色、模糊封面背景、原生 Slider 进度 / 音量、收藏 / 更多、上一首 / 播放暂停 / 下一首、随机 / 循环、队列、歌词入口；本地与在线曲目共用一个 AVPlayer 队列与状态（`MusicPlayerStore.swift`、`MusicNowPlayingView.swift`） |
+| 歌词 | LRC 多时间戳、`[offset:ms]`、翻译合并；逐行高亮、自动滚动、当前行翻译；来源为演示歌词、网易云歌词或本地同目录 `.lrc`（`MusicLyrics.swift`） |
+| 歌单 | 在线歌单按需加载；本地专辑、喜爱歌曲和用户歌单复用同一详情页；可新建歌单、从歌曲菜单添加 / 移除；喜爱与歌单持久化到 Application Support 的 `Music/`（`MusicPlaylistDetailView.swift`、`MusicLibraryStore.swift`） |
+| 搜索 | 原生 `.searchable` + 歌曲 / 歌单 search scope，350ms 防抖；演示模式在本地演示目录搜索（`MusicSearchView.swift`） |
+| 原生控件 | Toolbar / Picker / List / Button / Menu / Slider / ProgressView / ContentUnavailableView 等；只保留封面、模糊背景与占位渐变这类视觉合成 |
+| 演示启动参数 | `-demoMusic`（发现与迷你播放器）、`-demoMusicLibrary`、`-demoNowPlaying`、`-demoLyrics`、`-demoMusicPlaylist`；演示数据不访问网络 |
+
+**在线范围与限制**：当前只接入公开只读数据与免登录可播放的免费曲目；不包含网易云账号登录、付费 / VIP 曲目、云歌单写入与下载。VIP 或版权受限曲目会在播放时提示无可播地址。示范播放器与歌词在演示模式下使用内置定时模拟，用于截图与界面核对；真实本地 / 在线音源使用 AVPlayer。已开启 `UIBackgroundModes: audio`。界面与交互思路参考 NeoMusic（GPL-3.0），在线接口约定参考其公开实现；本实现未引入 FrontAM、FFmpegAudio、Nuke 等依赖，详见 `MUSIC-NOTICE.md`。
+
 ## 图表
 
 原 Swift Charts 的使用已完全移除，改用纯 SwiftUI 绘制：
@@ -100,7 +116,7 @@ CI 由 [ios-ci-workflows](https://github.com/wenjinliuu/ios-ci-workflows) 的约
 - 工具链：`/Applications/Xcode_27.2.app`，iOS 27.2 SDK，模拟器 iPhone 18 Pro (iOS 27.2)
 - 工程：XcodeGen 2.46.0 生成 `BlankTabView.xcodeproj`（`.xcodeproj` 不提交）
 - 产物：Release、**无签名** `BlankTabView-unsigned.ipa`，上传到 Actions artifact `unsigned-ipa` 与 Release `unsigned-ipa`（构建日志在 Release `ci-logs`）
-- 测试：47 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析，以及媒体类型识别、文件名解析、图片缓存键、WebDAV XML 解析与观看进度比例 / 相对时间
+- 测试：57 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析、媒体类型识别、文件名解析、图片缓存键、WebDAV XML 解析、观看进度，以及 LRC 多时间戳 / 偏移 / 翻译合并、网易云响应解码、歌单存储与喜爱切换
 
 本地不需要 Mac；改代码 push 后读 Actions 的 Build & Test 报告。
 
@@ -119,7 +135,8 @@ Sources/BlankTabView/
     Media*.swift, WebDAVClient.swift # 网盘 / NAS 连接、扫描、元数据与播放
   Features/Profile/              # 状态机、票据卡、图表与记录、设置页、路由
   Features/Detail/               # 排行榜、勋章馆、模块、皮肤（含系列与 sheet）、家族、成员
-  Features/Media/                # 影视、音乐、图片页与媒体源管理
+  Features/Media/                # 影视、图片页与媒体源管理
+  Features/Music/                # NeoMusic 风格音乐模块
   Resources/DemoMedia.xcassets/  # CI 截图与演示模式用的海报 / 封面 / 照片
   Pages/                         # 首页（ProfilePage，原「我的」）
 Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、SSR、荣誉、模型、详情层

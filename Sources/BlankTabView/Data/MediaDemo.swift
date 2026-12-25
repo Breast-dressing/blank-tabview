@@ -11,7 +11,8 @@ enum MediaDemo {
         let flags = [
             "-demoVideo", "-demoMusic", "-demoPhotos", "-demoSources",
             "-demoVideoDetail", "-demoNowPlaying", "-demoPhotoViewer", "-demoMedia",
-            "-demoAddSource"
+            "-demoAddSource", "-demoMusicLibrary", "-demoLyrics",
+            "-demoMusicPlaylist", "-demoMusicSearch"
         ]
         return flags.contains { arguments.contains($0) }
     }

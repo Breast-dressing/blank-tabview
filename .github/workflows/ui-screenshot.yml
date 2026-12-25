@@ -67,6 +67,11 @@ jobs:
           xcrun simctl io booted screenshot build/shot-music.png
           echo "shot music done"
           xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoMusicLibrary 2>&1 | tee build/launch-music-library.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-music-library.png
+          echo "shot music library done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
           xcrun simctl launch booted com.breastdressing.blanktabview -startTab photos -demoPhotos 2>&1 | tee build/launch-photos.txt
           sleep 9
           xcrun simctl io booted screenshot build/shot-photos.png
@@ -81,6 +86,16 @@ jobs:
           sleep 9
           xcrun simctl io booted screenshot build/shot-music-player.png
           echo "shot music player done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoLyrics 2>&1 | tee build/launch-music-lyrics.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-music-lyrics.png
+          echo "shot music lyrics done"
+          xcrun simctl terminate booted com.breastdressing.blanktabview || true
+          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoMusicPlaylist 2>&1 | tee build/launch-music-playlist.txt
+          sleep 9
+          xcrun simctl io booted screenshot build/shot-music-playlist.png
+          echo "shot music playlist done"
           xcrun simctl terminate booted com.breastdressing.blanktabview || true
           xcrun simctl launch booted com.breastdressing.blanktabview -startTab photos -demoPhotos -demoPhotoViewer 2>&1 | tee build/launch-photoviewer.txt
           sleep 9
