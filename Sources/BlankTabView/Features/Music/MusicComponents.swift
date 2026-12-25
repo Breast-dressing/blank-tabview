@@ -66,18 +66,18 @@ struct MusicFeatureCard: View {
 
             LinearGradient(
                 stops: [
-                    .init(color: .black.opacity(0.05), location: 0.0),
-                    .init(color: .black.opacity(0.08), location: 0.42),
-                    .init(color: .black.opacity(0.76), location: 1.0)
+                    .init(color: .black.opacity(0.18), location: 0.0),
+                    .init(color: .clear, location: 0.22),
+                    .init(color: .black.opacity(0.22), location: 0.46),
+                    .init(color: .black.opacity(0.66), location: 0.68),
+                    .init(color: .black.opacity(0.94), location: 0.88),
+                    .init(color: .black.opacity(0.96), location: 1.0)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("在线精选")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.72))
                 Text(playlist.title)
                     .font(.system(size: 25, weight: .bold))
                     .foregroundStyle(.white)
@@ -95,10 +95,20 @@ struct MusicFeatureCard: View {
             }
             .padding(18)
             .frame(width: width, alignment: .leading)
+            .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
         }
         .frame(width: width, height: height)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            Text("在线精选")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.86))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.24), in: Capsule())
+                .padding(14)
+        }
         .accessibilityElement(children: .combine)
     }
 }

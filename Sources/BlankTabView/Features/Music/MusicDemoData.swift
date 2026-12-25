@@ -124,8 +124,6 @@ enum MusicDemoData {
     }
 
     private static let nightFlightLRC = """
-    [00:00.00]夜航
-    [00:04.00]林间电台
     [00:16.00]夜色把城市的灯揉碎
     [00:31.00]风从舷窗外慢慢后退
     [00:47.00]我把没有说出口的话
@@ -158,7 +156,6 @@ enum MusicDemoData {
     """
 
     private static let galaxyLRC = """
-    [00:00.00]星河漫游
     [00:08.00]一颗星落在你的窗台
     [00:26.00]我们沿着光的轨迹慢慢走
     [00:45.00]把今天折成一艘小纸船

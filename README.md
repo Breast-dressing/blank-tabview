@@ -155,5 +155,6 @@ Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、
 
 - `-demoVideo`、`-demoMusic`、`-demoPhotos`：三个媒体标签页（配内置演示素材）。
 - `-demoVideoDetail`、`-demoNowPlaying`、`-demoPhotoViewer`：影视详情、正在播放、全屏图片查看器。
+- `-demoMusicLibrary`、`-demoLyrics`、`-demoMusicPlaylist`：音乐资料库、逐行歌词、歌单详情；音乐发现页使用 `-demoMusic`。
 - `-demoSources`、`-demoAddSource`：媒体源管理与添加 WebDAV / 系统文件夹表单。
 - `-demoProfile`：带数据的「首页」页（原「我的」），用于核对近 7 天荣誉柱状图。
