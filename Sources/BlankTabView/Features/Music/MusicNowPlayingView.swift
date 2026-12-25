@@ -17,6 +17,7 @@ struct MusicNowPlayingView: View {
     @State private var lyricsLoading = false
     @State private var lyricsError: String?
     @State private var loadedLyricsTrackID: String?
+    @State private var lyricsGeneration = 0
 
     init(initialPage: MusicNowPlayingPage = .artwork) {
         _page = State(initialValue: initialPage)
@@ -597,27 +598,45 @@ struct MusicNowPlayingView: View {
             lyricsError = nil
         }
         if !force, !lyrics.isEmpty { return }
+        lyricsGeneration += 1
+        let generation = lyricsGeneration
         lyricsLoading = true
         lyricsError = nil
         lyrics = .empty
         do {
             let loaded = try await MusicLyricsService.load(for: track)
-            guard !Task.isCancelled, player.currentTrack?.id == track.id else {
-                lyricsLoading = false
+            guard generation == lyricsGeneration,
+                  !Task.isCancelled,
+                  player.currentTrack?.id == track.id else {
                 return
             }
             lyrics = loaded
         } catch is CancellationError {
-            lyricsLoading = false
+            if generation == lyricsGeneration {
+                lyricsLoading = false
+            }
+            return
+        } catch let error as URLError where error.code == .cancelled {
+            if generation == lyricsGeneration {
+                lyricsLoading = false
+            }
             return
         } catch {
-            guard player.currentTrack?.id == track.id else {
-                lyricsLoading = false
+            if Task.isCancelled {
+                if generation == lyricsGeneration {
+                    lyricsLoading = false
+                }
+                return
+            }
+            guard generation == lyricsGeneration,
+                  player.currentTrack?.id == track.id else {
                 return
             }
             lyricsError = error.localizedDescription
         }
-        lyricsLoading = false
+        if generation == lyricsGeneration {
+            lyricsLoading = false
+        }
     }
 }
 

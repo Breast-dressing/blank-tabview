@@ -108,7 +108,9 @@ enum NeteaseMusicAPI {
         guard let url = components?.url else { throw MusicOnlineError.invalidResponse }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "GET"
-        headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+        headers.forEach { field, value in
+            request.setValue(value, forHTTPHeaderField: field)
+        }
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
@@ -118,6 +120,8 @@ enum NeteaseMusicAPI {
         } catch let error as MusicOnlineError {
             throw error
         } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch {
             throw MusicPlaybackError.network(error.localizedDescription)

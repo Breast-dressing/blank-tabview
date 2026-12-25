@@ -12,7 +12,7 @@ enum MediaDemo {
             "-demoVideo", "-demoMusic", "-demoPhotos", "-demoSources",
             "-demoVideoDetail", "-demoNowPlaying", "-demoPhotoViewer", "-demoMedia",
             "-demoAddSource", "-demoMusicLibrary", "-demoLyrics",
-            "-demoMusicPlaylist", "-demoMusicSearch"
+            "-demoMusicPlaylist", "-demoMusicSearch", "-demoMusicPlayer"
         ]
         return flags.contains { arguments.contains($0) }
     }

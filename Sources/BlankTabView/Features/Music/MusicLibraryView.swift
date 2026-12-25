@@ -44,7 +44,14 @@ final class MusicDiscoveryModel: ObservableObject {
         } catch is CancellationError {
             isLoading = false
             return
+        } catch let error as URLError where error.code == .cancelled {
+            isLoading = false
+            return
         } catch {
+            if Task.isCancelled {
+                isLoading = false
+                return
+            }
             errors.append(error.localizedDescription)
         }
         do {
@@ -52,8 +59,19 @@ final class MusicDiscoveryModel: ObservableObject {
         } catch is CancellationError {
             isLoading = false
             return
+        } catch let error as URLError where error.code == .cancelled {
+            isLoading = false
+            return
         } catch {
+            if Task.isCancelled {
+                isLoading = false
+                return
+            }
             errors.append(error.localizedDescription)
+        }
+        if Task.isCancelled {
+            isLoading = false
+            return
         }
         if playlists.isEmpty && newSongs.isEmpty {
             errorMessage = errors.first ?? "在线内容暂时不可用。"
@@ -193,18 +211,14 @@ struct MusicLibraryView: View {
                 MusicNowPlayingView(initialPage: nowPlayingPage)
                     .preferredColorScheme(.dark)
             }
-            .alert("播放失败", isPresented: playbackErrorBinding) {
-                Button("好", role: .cancel) {
-                    MusicPlayerStore.shared.clearError()
-                }
-            } message: {
-                Text(MusicPlayerStore.shared.errorMessage ?? "")
-            }
             .task {
                 await hub.start()
                 await discovery.load()
                 prepareDemoLaunchIfNeeded()
             }
+        }
+        .overlay {
+            MusicPlaybackErrorAlert(enabled: !showNowPlaying && !showSearch)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             MusicMiniPlayer {
@@ -212,15 +226,6 @@ struct MusicLibraryView: View {
                 showNowPlaying = true
             }
         }
-    }
-
-    private var playbackErrorBinding: Binding<Bool> {
-        Binding(
-            get: { MusicPlayerStore.shared.errorMessage != nil && !showNowPlaying },
-            set: { newValue in
-                if !newValue { MusicPlayerStore.shared.clearError() }
-            }
-        )
     }
 
     // MARK: - 发现

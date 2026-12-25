@@ -99,27 +99,14 @@ struct MusicSearchView: View {
             .task(id: requestKey) {
                 await searchAfterDebounce()
             }
-            .alert("播放失败", isPresented: playbackErrorBinding) {
-                Button("好", role: .cancel) {
-                    MusicPlayerStore.shared.clearError()
-                }
-            } message: {
-                Text(MusicPlayerStore.shared.errorMessage ?? "")
+            .overlay {
+                MusicPlaybackErrorAlert()
             }
         }
     }
 
     private var currentResultsAreEmpty: Bool {
         scope == .songs ? songs.isEmpty : playlists.isEmpty
-    }
-
-    private var playbackErrorBinding: Binding<Bool> {
-        Binding(
-            get: { MusicPlayerStore.shared.errorMessage != nil },
-            set: { newValue in
-                if !newValue { MusicPlayerStore.shared.clearError() }
-            }
-        )
     }
 
     // MARK: - 结果
@@ -212,10 +199,22 @@ struct MusicSearchView: View {
             } else {
                 playlists = try await NeteaseMusicAPI.searchPlaylists(query: text)
             }
+            guard !Task.isCancelled else {
+                isLoading = false
+                return
+            }
             hasSearched = true
         } catch is CancellationError {
+            if !Task.isCancelled { isLoading = false }
+            return
+        } catch let error as URLError where error.code == .cancelled {
+            if !Task.isCancelled { isLoading = false }
             return
         } catch {
+            if Task.isCancelled {
+                isLoading = false
+                return
+            }
             errorMessage = error.localizedDescription
         }
         if !Task.isCancelled {

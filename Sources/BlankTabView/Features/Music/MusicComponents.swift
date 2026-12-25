@@ -303,3 +303,30 @@ struct MusicMiniPlayer: View {
         }
     }
 }
+
+/// 独立监听播放器错误的轻量展示器，避免根页面和搜索页为了弹出 alert 而每秒重绘整页。
+struct MusicPlaybackErrorAlert: View {
+    var enabled = true
+    @ObservedObject private var player = MusicPlayerStore.shared
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .alert("播放失败", isPresented: binding) {
+                Button("好", role: .cancel) {
+                    player.clearError()
+                }
+            } message: {
+                Text(player.errorMessage ?? "")
+            }
+    }
+
+    private var binding: Binding<Bool> {
+        Binding(
+            get: { enabled && player.errorMessage != nil },
+            set: { newValue in
+                if !newValue { player.clearError() }
+            }
+        )
+    }
+}

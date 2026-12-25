@@ -217,7 +217,14 @@ struct MusicPlaylistDetailView: View {
         } catch is CancellationError {
             isLoading = false
             return
+        } catch let error as URLError where error.code == .cancelled {
+            isLoading = false
+            return
         } catch {
+            if Task.isCancelled {
+                isLoading = false
+                return
+            }
             errorMessage = error.localizedDescription
         }
         isLoading = false

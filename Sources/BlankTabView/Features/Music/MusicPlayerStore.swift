@@ -126,6 +126,9 @@ final class MusicPlayerStore: ObservableObject {
     func togglePlayback() {
         guard let track = currentTrack else { return }
         if isSimulated {
+            if !isPlaying, currentTime >= max(duration - 0.5, 0) {
+                currentTime = 0
+            }
             isPlaying.toggle()
             if isPlaying { startDemoTicker() } else { demoTask?.cancel() }
             return
@@ -135,6 +138,10 @@ final class MusicPlayerStore: ObservableObject {
                 player.pause()
                 isPlaying = false
             } else {
+                if currentTime >= max(duration - 0.5, 0) {
+                    currentTime = 0
+                    player.seek(to: .zero)
+                }
                 activateAudioSession()
                 player.play()
                 isPlaying = true
@@ -142,7 +149,8 @@ final class MusicPlayerStore: ObservableObject {
             return
         }
         guard !isLoading else { return }
-        begin(track, autoplay: true, seek: currentTime)
+        let start = currentTime >= max(duration - 0.5, 0) ? 0 : currentTime
+        begin(track, autoplay: true, seek: start)
     }
 
     func playNext(_ track: MusicTrack) {

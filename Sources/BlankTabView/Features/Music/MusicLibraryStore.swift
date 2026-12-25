@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// 音乐资料库：喜爱歌曲、用户歌单与持久化。演示模式使用内存数据，避免污染真实资料库。
