@@ -163,6 +163,30 @@ final class MusicPlayerStore: ObservableObject {
         queue.insert(track, at: insertion)
     }
 
+    func appendToQueue(_ track: MusicTrack) {
+        queue.append(track)
+    }
+
+    func playQueueItem(at index: Int) {
+        guard queue.indices.contains(index) else { return }
+        currentIndex = index
+        begin(queue[index], autoplay: true, seek: 0)
+    }
+
+    func removeQueueItem(at index: Int) {
+        guard queue.indices.contains(index), index > (currentIndex ?? -1) else { return }
+        queue.remove(at: index)
+    }
+
+    func moveQueueItems(fromOffsets source: IndexSet, toOffset destination: Int) {
+        let start = (currentIndex ?? -1) + 1
+        guard queue.indices.contains(start) else { return }
+        var tail = Array(queue[start...])
+        guard source.allSatisfy(tail.indices.contains), (0...tail.count).contains(destination) else { return }
+        tail.move(fromOffsets: source, toOffset: destination)
+        queue.replaceSubrange(start..., with: tail)
+    }
+
     func next() {
         advance(automatic: false)
     }

@@ -207,9 +207,8 @@ struct MusicLibraryView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showNowPlaying) {
-                MusicNowPlayingView(initialPage: nowPlayingPage)
-                    .preferredColorScheme(.dark)
+            .fullScreenCover(isPresented: $showNowPlaying) {
+                FrontAMMusicNowPlayingHostView(initialPage: nowPlayingPage)
             }
             .task {
                 await hub.start()
