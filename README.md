@@ -144,7 +144,7 @@ Sources/BlankTabView/
   Features/Profile/              # 状态机、票据卡、图表与记录、设置页、路由
   Features/Detail/               # 排行榜、勋章馆、模块、皮肤（含系列与 sheet）、家族、成员
   Features/Media/                # 影视、图片页与媒体源管理
-  Features/Music/                # NeoMusic 风格音乐模块
+  Features/Music/                # FrontAM 原版播放器 / 歌词 / 歌单 + 应用数据适配
   Resources/DemoMedia.xcassets/  # CI 截图与演示模式用的海报 / 封面 / 照片
   Pages/                         # 首页（ProfilePage，原「我的」）
 Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、SSR、荣誉、模型、详情层

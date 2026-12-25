@@ -107,7 +107,7 @@ final class FrontAMMusicPlayback: PlayerPlaybackSource, FrontAMTrackPlayback {
 
     init(store: MusicPlayerStore? = nil) {
         self.store = store ?? .shared
-        store.objectWillChange
+        self.store.objectWillChange
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     self?.syncFromStore()
@@ -309,7 +309,7 @@ final class FrontAMFavoritesBridge {
         self.adapter = adapter
         self.library = library ?? .shared
         refresh()
-        library.$favoriteTracks
+        self.library.$favoriteTracks
             .sink { [weak self] tracks in
                 self?.favoriteIDs = Set(tracks.map(\.id))
             }
