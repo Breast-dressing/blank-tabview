@@ -94,7 +94,7 @@ struct MusicSearchView: View {
                 }
             }
             .navigationDestination(item: $selectedPlaylist) { playlist in
-                MusicPlaylistDetailView(playlist: playlist)
+                FrontAMMusicPlaylistHostView(playlist: playlist)
             }
             .task(id: requestKey) {
                 await searchAfterDebounce()

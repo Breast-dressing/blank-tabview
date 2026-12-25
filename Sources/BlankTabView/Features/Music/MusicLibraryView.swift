@@ -191,7 +191,7 @@ struct MusicLibraryView: View {
                 }
             }
             .navigationDestination(item: $selectedPlaylist) { playlist in
-                MusicPlaylistDetailView(playlist: playlist)
+                FrontAMMusicPlaylistHostView(playlist: playlist)
             }
             .sheet(isPresented: $showSearch) {
                 MusicSearchView()

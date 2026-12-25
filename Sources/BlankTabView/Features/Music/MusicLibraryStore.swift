@@ -89,6 +89,19 @@ final class MusicLibraryStore: ObservableObject {
         savePlaylists()
     }
 
+    @discardableResult
+    func updatePlaylist(id: String, title: String, detail: String, tracks: [MusicTrack]) -> Bool {
+        guard let index = playlists.firstIndex(where: { $0.id == id }) else { return false }
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else { return false }
+        playlists[index].title = cleanTitle
+        playlists[index].detail = detail.isEmpty ? nil : detail
+        playlists[index].tracks = tracks
+        playlists[index].trackCount = tracks.count
+        savePlaylists()
+        return true
+    }
+
     /// 列表页展示的完整本地歌单集合：喜爱歌曲 + 用户歌单。
     var libraryPlaylists: [MusicPlaylist] {
         [favoritePlaylist] + playlists
