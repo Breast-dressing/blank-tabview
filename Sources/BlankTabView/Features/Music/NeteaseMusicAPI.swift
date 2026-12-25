@@ -29,73 +29,31 @@ enum NeteaseMusicAPI {
     // MARK: - 对外方法
 
     static func recommendedPlaylists(limit: Int = 12) async throws -> [MusicPlaylist] {
-        let data = try await request(path: "/api/personalized/playlist", query: [
-            "limit": String(limit)
-        ])
-        return try decodeRecommendedPlaylists(data)
+        try await NeoMusicOnlineService.recommendedPlaylists(limit: limit)
     }
 
     static func newSongs(limit: Int = 8) async throws -> [MusicTrack] {
-        let data = try await request(path: "/api/personalized/newsong", query: [
-            "limit": String(limit)
-        ])
-        return try decodeNewSongs(data)
+        try await NeoMusicOnlineService.newSongs(limit: limit)
     }
 
     static func searchSongs(query: String, limit: Int = 30) async throws -> [MusicTrack] {
-        let data = try await request(path: "/api/search/get/web", query: [
-            "s": query, "type": "1", "limit": String(limit), "offset": "0"
-        ])
-        var tracks = try decodeSearchSongs(data)
-        let missing = tracks.filter { $0.artworkURL == nil }.map(\.onlineID).compactMap { $0 }
-        if !missing.isEmpty {
-            do {
-                let enriched = try await songArtwork(ids: missing)
-                tracks = tracks.map { track in
-                    guard let id = track.onlineID, let artwork = enriched[id] else { return track }
-                    var result = track
-                    result.artworkURL = artwork
-                    return result
-                }
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                // 封面补全失败不影响搜索与播放。
-            }
-        }
-        return tracks
+        try await NeoMusicOnlineService.searchSongs(query: query, limit: limit)
     }
 
     static func searchPlaylists(query: String, limit: Int = 20) async throws -> [MusicPlaylist] {
-        let data = try await request(path: "/api/search/get/web", query: [
-            "s": query, "type": "1000", "limit": String(limit), "offset": "0"
-        ])
-        return try decodeSearchPlaylists(data)
+        try await NeoMusicOnlineService.searchPlaylists(query: query, limit: limit)
     }
 
     static func playlistDetail(id: Int64) async throws -> MusicPlaylist {
-        let data = try await request(path: "/api/v6/playlist/detail", query: [
-            "id": String(id), "n": "1000", "s": "0"
-        ])
-        return try decodePlaylistDetail(data)
+        try await NeoMusicOnlineService.playlistDetail(id: id)
     }
 
     static func lyrics(songID: Int64) async throws -> MusicLyrics {
-        let data = try await request(path: "/api/song/lyric", query: [
-            "id": String(songID), "lv": "1", "kv": "1", "tv": "-1"
-        ])
-        return try decodeLyrics(data)
+        try await NeoMusicOnlineService.lyrics(songID: songID)
     }
 
     static func streamURL(songID: Int64) async throws -> URL {
-        for quality in ["320000", "128000"] {
-            let data = try await request(path: "/api/song/enhance/player/url", query: [
-                "ids": "[\(songID)]", "br": quality
-            ])
-            guard let url = try decodeStreamURL(data) else { continue }
-            return url
-        }
-        throw MusicPlaybackError.streamUnavailable
+        try await NeoMusicOnlineService.streamURL(songID: songID)
     }
 
     // MARK: - 网络

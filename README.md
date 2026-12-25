@@ -87,12 +87,13 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 - 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM) `0.4.4`（`project.yml` 的 `packages`）。
 - 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
 - 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
+- **在线数据**：在 `Features/Music/NeoMusicOnline/` 中适配使用 NeoMusic 原版的 `NeteaseAccountClient`、`NeteaseMusicClient` 与 `NeteaseSearchClient`（EAPI / WEAPI 加密传输、公开推荐、新歌、搜索、歌单详情、歌词与音源），只移除账号写入 / 下载等未使用函数，并以 `nil` credential 调用公开路径；不包含账号登录界面和登录状态。
 - 本应用仍保留自己的四标签框架、「音乐」发现 / 资料库外框、迷你播放器、搜索和本地 / 在线队列引擎；新增的 `FrontAMMusicHost.swift` 与 `FrontAMMusicPlaylistHost.swift` 只做数据源和播放状态适配。
 - 未嵌入 NeoMusic 的整套 AppShell、账号登录、FFmpegAudio / AudioTags 本地音频引擎和 Nuke 图片管线。
 
 | 能力 | 实现 |
 | --- | --- |
-| 在线数据 | 免登录网易云公开接口：推荐歌单、新歌、搜索歌曲 / 歌单、歌单详情、歌词、免费歌曲播放地址（`Features/Music/NeteaseMusicAPI.swift`） |
+| 在线数据 | NeoMusic 原版 Netease 客户端（`Features/Music/NeoMusicOnline/`）以无账号凭证调用公开接口：推荐歌单、新歌、搜索歌曲 / 歌单、歌单详情、歌词、免费歌曲播放地址；`NeteaseMusicAPI.swift` 保留为门面和离线解码测试入口 |
 | 播放器 | 直接使用 FrontAM 原版 `FullScreenPlayerView`（含原版歌词页、队列页、收藏与菜单）；`FrontAMMusicHost.swift` 把原有 AVPlayer 队列适配成 `PlayerPlaybackSource`，并注入歌词、封面、收藏和「加入歌单」服务 |
 | 歌词 | LRC 多时间戳、`[offset:ms]`、翻译合并仍由本应用解析；原版 FrontAM 歌词页负责渲染、逐行高亮与滚动（`FrontAMMusicHost.swift`、`MusicLyrics.swift`） |
 | 歌单 | 直接使用 FrontAMPages 原版 `PlaylistDetailView`；`FrontAMMusicPlaylistHost.swift` 把喜爱歌曲、本地专辑、用户歌单、在线歌单和播放队列适配为 `FrontAMPlaylistSource`；原版列表、菜单和编辑入口可用；喜爱与歌单持久化到 Application Support 的 `Music/` |
@@ -100,7 +101,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | 原生控件 | Toolbar / Picker / List / Button / Menu / Slider / ProgressView / ContentUnavailableView 等；只保留封面、模糊背景与占位渐变这类视觉合成 |
 | 演示启动参数 | `-demoMusic`（发现与迷你播放器）、`-demoMusicLibrary`、`-demoNowPlaying`、`-demoLyrics`、`-demoMusicPlaylist`；演示数据不访问网络 |
 
-**在线范围与限制**：当前只接入公开只读数据与免登录可播放的免费曲目；不包含网易云账号登录、付费 / VIP 曲目、云歌单写入与下载。VIP 或版权受限曲目会在播放时提示无可播地址。**在线数据层仍使用本应用原有的免登录公开接口实现**：NeoMusic 的在线播放 / 歌词 / 收藏写入等原始客户端依赖网易云登录凭据和账号层，按本次确认的「不嵌入账号登录」范围没有直接搬入。示范播放器与歌词在演示模式下使用内置定时模拟，用于截图与界面核对；真实本地 / 在线音源使用 AVPlayer。已开启 `UIBackgroundModes: audio`。
+**在线范围与限制**：当前只接入公开只读数据与免登录可播放的免费曲目；不包含网易云账号登录、账号歌单写入、收藏写入、云歌单与下载。VIP 或版权受限曲目会在播放时提示无可用完整音源。**在线数据层已改用 NeoMusic 原版客户端**；按本次确认的范围，`NeteaseAccountClient` 仍保留 EAPI / WEAPI 与公开请求能力，但不接入账号登录流程，`NeteaseCredential` 一律传 `nil`。示范播放器与歌词在演示模式下使用内置定时模拟，用于截图与界面核对；真实本地 / 在线音源使用 AVPlayer。已开启 `UIBackgroundModes: audio`。
 
 **许可提示**：FrontAM 的 `FrontAMCore` / `FrontAMNavigation` / `FrontAMPages` 为 MIT；`FrontAMPlayer` 包含来自上游的 GPL-3.0 部分，链接 `FrontAM` 伞形产品时也会包含这些 GPL-3.0 部分。对外分发本应用时需按 GPL-3.0 处理相应义务，详见 `MUSIC-NOTICE.md` 与 FrontAM 包内的许可文件。
 
@@ -144,7 +145,8 @@ Sources/BlankTabView/
   Features/Profile/              # 状态机、票据卡、图表与记录、设置页、路由
   Features/Detail/               # 排行榜、勋章馆、模块、皮肤（含系列与 sheet）、家族、成员
   Features/Media/                # 影视、图片页与媒体源管理
-  Features/Music/                # FrontAM 原版播放器 / 歌词 / 歌单 + 应用数据适配
+  Features/Music/                # FrontAM 原版播放器 / 歌词 / 歌单 + 适配层
+    NeoMusicOnline/              # NeoMusic 原版 Netease 在线传输、模型与搜索客户端
   Resources/DemoMedia.xcassets/  # CI 截图与演示模式用的海报 / 封面 / 照片
   Pages/                         # 首页（ProfilePage，原「我的」）
 Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、SSR、荣誉、模型、详情层
