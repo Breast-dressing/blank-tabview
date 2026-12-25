@@ -6,7 +6,7 @@ SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每�
 | --- | --- | --- |
 | 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
 | 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、SwiftUI 原生 page 分页指示器（图片内底部）、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、从主图下缘开始压在镜像上的「继续观看」区域、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
-| 音乐 | `Features/Music/MusicLibraryView.swift` | NeoMusic 的发现 / 资料库入口与在线歌曲、搜索、用户歌单；全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，歌单页直接使用 FrontAMPages 原版组件 |
+| 音乐 | `Features/Music/MusicLibraryView.swift` | 直接使用 FrontAMPages 原版 `HomeFeedView`（主页）、`LibraryHomeView`（资料库）与 `PlaylistDetailView`（歌单）；全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，在线数据使用 NeoMusic 原版客户端 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
 - 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
@@ -82,24 +82,28 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 ## 音乐页（NeoMusic 原始音乐模块接入）
 
-音乐页现在**直接接入了 NeoMusic 使用的原始 SwiftUI 音乐模块**，不是在工程内重新仿写播放器和歌单：
+音乐页现在**直接接入了 NeoMusic 使用的原始 SwiftUI 音乐模块**，不是在工程内重新仿写首页、资料库、播放器和歌单：
 
 - 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM) `0.4.4`（`project.yml` 的 `packages`）。
 - 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
 - 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
+- **首页 / 资料库**：`HomeFeedView` 与 `LibraryHomeView` 直接来自 `FrontAMPages`；原版快速动作卡片、推荐歌单 / 新歌内容架、置顶区、最近添加网格、分类行和工具栏保留。`FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift` 只负责把本应用的在线推荐、本地专辑、喜爱歌曲和用户歌单适配给这两个原版页面。
+- **资料库分类页**：分类行打开 FrontAMPages 原版 `PlaylistsPage`、`AlbumsGridView`、`SongsListView`、`ArtistsListView`；`FrontAMMusicRouteHost.swift` 只做路由分发。
 - **在线数据**：在 `Features/Music/NeoMusicOnline/` 中适配使用 NeoMusic 原版的 `NeteaseAccountClient`、`NeteaseMusicClient` 与 `NeteaseSearchClient`（EAPI / WEAPI 加密传输、公开推荐、新歌、搜索、歌单详情、歌词与音源），只移除账号写入 / 下载等未使用函数，并以 `nil` credential 调用公开路径；不包含账号登录界面和登录状态。
-- 本应用仍保留自己的四标签框架、「音乐」发现 / 资料库外框、迷你播放器、搜索和本地 / 在线队列引擎；新增的 `FrontAMMusicHost.swift` 与 `FrontAMMusicPlaylistHost.swift` 只做数据源和播放状态适配。
+- 本应用仍保留自己的四标签框架、音乐页顶部的「主页 / 资料库」分段切换、迷你播放器、搜索和本地 / 在线队列引擎；新增的 `FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift`、`FrontAMMusicHost.swift`、`FrontAMMusicPlaylistHost.swift` 与 `FrontAMMusicRouteHost.swift` 只做数据源、播放状态和路由适配。
 - 未嵌入 NeoMusic 的整套 AppShell、账号登录、FFmpegAudio / AudioTags 本地音频引擎和 Nuke 图片管线。
 
 | 能力 | 实现 |
 | --- | --- |
 | 在线数据 | NeoMusic 原版 Netease 客户端（`Features/Music/NeoMusicOnline/`）以无账号凭证调用公开接口：推荐歌单、新歌、搜索歌曲 / 歌单、歌单详情、歌词、免费歌曲播放地址；`NeteaseMusicAPI.swift` 保留为门面和离线解码测试入口 |
+| 主页 | 直接使用 FrontAMPages 原版 `HomeFeedView`；原版快速动作卡片（每日推荐 / 心动模式 / 热歌 / 漫游）、推荐歌单与新歌速递内容架、下拉刷新和错误重试来自 FrontAM；`FrontAMMusicHomeController.swift` 提供公开在线数据与播放路由 |
+| 资料库 | 直接使用 FrontAMPages 原版 `LibraryHomeView`；原版置顶区、分类行、最近添加网格、工具栏与新建歌单来自 FrontAM；`FrontAMMusicLibraryHomeController.swift` 把喜爱歌曲、用户歌单和本地专辑适配为原版 `LibraryShelfItem`，并保留会话内置顶排序 |
 | 播放器 | 直接使用 FrontAM 原版 `FullScreenPlayerView`（含原版歌词页、队列页、收藏与菜单）；`FrontAMMusicHost.swift` 把原有 AVPlayer 队列适配成 `PlayerPlaybackSource`，并注入歌词、封面、收藏和「加入歌单」服务 |
 | 歌词 | LRC 多时间戳、`[offset:ms]`、翻译合并仍由本应用解析；原版 FrontAM 歌词页负责渲染、逐行高亮与滚动（`FrontAMMusicHost.swift`、`MusicLyrics.swift`） |
 | 歌单 | 直接使用 FrontAMPages 原版 `PlaylistDetailView`；`FrontAMMusicPlaylistHost.swift` 把喜爱歌曲、本地专辑、用户歌单、在线歌单和播放队列适配为 `FrontAMPlaylistSource`；原版列表、菜单和编辑入口可用；喜爱与歌单持久化到 Application Support 的 `Music/` |
 | 搜索 | 原生 `.searchable` + 歌曲 / 歌单 search scope，350ms 防抖；演示模式在本地演示目录搜索（`MusicSearchView.swift`） |
 | 原生控件 | Toolbar / Picker / List / Button / Menu / Slider / ProgressView / ContentUnavailableView 等；只保留封面、模糊背景与占位渐变这类视觉合成 |
-| 演示启动参数 | `-demoMusic`（发现与迷你播放器）、`-demoMusicLibrary`、`-demoNowPlaying`、`-demoLyrics`、`-demoMusicPlaylist`；演示数据不访问网络 |
+| 演示启动参数 | `-demoMusic`（原版主页与迷你播放器）、`-demoMusicLibrary`、`-demoNowPlaying`、`-demoLyrics`、`-demoMusicPlaylist`；演示数据不访问网络 |
 
 **在线范围与限制**：当前只接入公开只读数据与免登录可播放的免费曲目；不包含网易云账号登录、账号歌单写入、收藏写入、云歌单与下载。VIP 或版权受限曲目会在播放时提示无可用完整音源。**在线数据层已改用 NeoMusic 原版客户端**；按本次确认的范围，`NeteaseAccountClient` 仍保留 EAPI / WEAPI 与公开请求能力，但不接入账号登录流程，`NeteaseCredential` 一律传 `nil`。示范播放器与歌词在演示模式下使用内置定时模拟，用于截图与界面核对；真实本地 / 在线音源使用 AVPlayer。已开启 `UIBackgroundModes: audio`。
 
@@ -145,7 +149,7 @@ Sources/BlankTabView/
   Features/Profile/              # 状态机、票据卡、图表与记录、设置页、路由
   Features/Detail/               # 排行榜、勋章馆、模块、皮肤（含系列与 sheet）、家族、成员
   Features/Media/                # 影视、图片页与媒体源管理
-  Features/Music/                # FrontAM 原版播放器 / 歌词 / 歌单 + 适配层
+    Features/Music/                # FrontAM 原版主页 / 资料库 / 播放器 / 歌词 / 歌单 + 适配层
     NeoMusicOnline/              # NeoMusic 原版 Netease 在线传输、模型与搜索客户端
   Resources/DemoMedia.xcassets/  # CI 截图与演示模式用的海报 / 封面 / 照片
   Pages/                         # 首页（ProfilePage，原「我的」）
@@ -165,6 +169,6 @@ Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、
 
 - `-demoVideo`、`-demoMusic`、`-demoPhotos`：三个媒体标签页（配内置演示素材）。
 - `-demoVideoDetail`、`-demoNowPlaying`、`-demoPhotoViewer`：影视详情、正在播放、全屏图片查看器。
-- `-demoMusicLibrary`、`-demoLyrics`、`-demoMusicPlaylist`：音乐资料库、逐行歌词、歌单详情；音乐发现页使用 `-demoMusic`。
+- `-demoMusicLibrary`、`-demoLyrics`、`-demoMusicPlaylist`：原版资料库、逐行歌词、歌单详情；原版主页使用 `-demoMusic`。
 - `-demoSources`、`-demoAddSource`：媒体源管理与添加 WebDAV / 系统文件夹表单。
 - `-demoProfile`：带数据的「首页」页（原「我的」），用于核对近 7 天荣誉柱状图。

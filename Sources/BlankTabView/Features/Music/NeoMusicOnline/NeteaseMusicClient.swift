@@ -155,13 +155,6 @@ final class NeteaseMusicClient: Sendable {
     }
 
     func newSongs(credential: NeteaseCredential?, limit: Int = 12) async throws -> [NeteaseMusicSong] {
-        struct Entry: Decodable { let song: Song? }
-        struct PersonalizedNewSongs: Decodable {
-            let result: [Entry]?
-        }
-        struct SongBatch: Decodable {
-            let data: [Song]
-        }
         let bounded = min(max(limit, 1), 100)
         if let credential {
             let fields: [String: any Sendable] = ["type": "recommend", "limit": bounded, "areaId": 0]
@@ -171,11 +164,11 @@ final class NeteaseMusicClient: Sendable {
                 credential: credential,
                 retryTLS: true
             ),
-               let personalized = try? JSONDecoder().decode(PersonalizedNewSongs.self, from: data),
+               let personalized = try? JSONDecoder().decode(NeteasePersonalizedNewSongs.self, from: data),
                !Self.uniqueSongs((personalized.result ?? []).compactMap(\.song)).isEmpty {
                 return Array(Self.uniqueSongs((personalized.result ?? []).compactMap(\.song)).prefix(bounded))
             }
-            if let personalized: PersonalizedNewSongs = try? await read(
+            if let personalized: NeteasePersonalizedNewSongs = try? await read(
                 "/api/personalized/newsong",
                 fields,
                 credential
@@ -183,7 +176,7 @@ final class NeteaseMusicClient: Sendable {
                 return Array(Self.uniqueSongs((personalized.result ?? []).compactMap(\.song)).prefix(bounded))
             }
         }
-        let response: SongBatch = try await read(
+        let response: NeteaseNewSongsBatch = try await read(
             "/api/v1/discovery/new/songs",
             ["areaId": 0, "total": true],
             credential
@@ -309,4 +302,13 @@ final class NeteaseMusicClient: Sendable {
     }
 
     typealias Song = NeteaseSongPayload.Music
+}
+
+private struct NeteasePersonalizedNewSongs: Decodable {
+    struct Entry: Decodable { let song: NeteaseSongPayload.Music? }
+    let result: [Entry]?
+}
+
+private struct NeteaseNewSongsBatch: Decodable {
+    let data: [NeteaseSongPayload.Music]
 }

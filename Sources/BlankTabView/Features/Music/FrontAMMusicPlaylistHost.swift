@@ -76,6 +76,7 @@ final class FrontAMMusicPlaylistBridge: FrontAMPlaylistSource {
     @ObservationIgnored private var musicByID: [String: MusicTrack] = [:]
     @ObservationIgnored private var favoritePlaylistIDs: Set<String> = []
     @ObservationIgnored private var pinnedPlaylistIDs: Set<String> = []
+    @ObservationIgnored private var extraPlaylists: [MusicPlaylist] = []
     @ObservationIgnored private var storedFolders: [PlaylistFolder] = []
     @ObservationIgnored private var storedPlacement: [String: String] = [:]
     @ObservationIgnored private var storedRecentMove: FrontAMRecentPlaylistMove?
@@ -90,8 +91,9 @@ final class FrontAMMusicPlaylistBridge: FrontAMPlaylistSource {
     var pendingEdit: LibraryPlaylistItem?
     var pendingAddition: FrontAMPendingPlaylistAddition?
 
-    init(playlist: MusicPlaylist) {
+    init(playlist: MusicPlaylist, extras: [MusicPlaylist] = []) {
         loadedPlaylist = playlist
+        extraPlaylists = extras
         library.objectWillChange
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
@@ -99,6 +101,12 @@ final class FrontAMMusicPlaylistBridge: FrontAMPlaylistSource {
                 }
             }
             .store(in: &cancellables)
+    }
+
+    func updateExtras(_ playlists: [MusicPlaylist]) {
+        guard extraPlaylists != playlists else { return }
+        extraPlaylists = playlists
+        bumpRevision()
     }
 
     // MARK: - Source Protocol
@@ -158,6 +166,16 @@ final class FrontAMMusicPlaylistBridge: FrontAMPlaylistSource {
         _ = revision
         guard let playlist = sourcePlaylists.first(where: { $0.id == id }) else { return nil }
         return makePlaylistItem(playlist)
+    }
+
+    func musicPlaylist(withID id: String) -> MusicPlaylist? {
+        _ = revision
+        return sourcePlaylists.first(where: { $0.id == id })
+    }
+
+    func songItem(forID id: String) -> LibrarySongItem? {
+        guard let track = findTrack(id) else { return nil }
+        return makeSongItem(track, index: 0)
     }
 
     func songs(in id: String) -> [LibrarySongItem] {
@@ -478,6 +496,9 @@ final class FrontAMMusicPlaylistBridge: FrontAMPlaylistSource {
         }
         var result = [selected]
         for playlist in library.libraryPlaylists where playlist.id != selected.id {
+            result.append(playlist)
+        }
+        for playlist in extraPlaylists where !result.contains(where: { $0.id == playlist.id }) {
             result.append(playlist)
         }
         return result
