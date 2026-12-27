@@ -86,7 +86,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 - 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM) `0.4.4`（`project.yml` 的 `packages`）。
 - 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
-- **迷你播放器 / 播放弹窗**：直接使用 `FrontAMPopup` 的 `FrontAMPlayerPopup`；原版悬浮播放条、封面、标题跑马灯、播放 / 下一首、展开与下滑收起由该包及其 LNPopup 依赖提供。`FrontAMMusicHost.swift` 只提供共享 `PlayerState` / `PlayerServices`，自写 `MusicMiniPlayer` 已删除。
+- **迷你播放器 / 播放弹窗**：直接使用 `FrontAMPopup` 的 `FrontAMPlayerPopup`。与 NeoMusic 的 `FrontAMTabs` 一样，它挂在四标签根容器上（不是音乐页内容或底部工具栏内部）；原版悬浮播放条、封面、标题跑马灯、播放 / 下一首、展开与下滑收起由该包及其 LNPopup 依赖提供。`FrontAMMusicHost.swift` 只提供共享 `PlayerState` / `PlayerServices`，自写 `MusicMiniPlayer` 已删除。
 - 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
 - **首页 / 资料库**：`HomeFeedView` 与 `LibraryHomeView` 直接来自 `FrontAMPages`；原版快速动作卡片、推荐歌单 / 新歌内容架、置顶区、最近添加网格、分类行和工具栏保留。`FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift` 只负责把本应用的在线推荐、本地专辑、喜爱歌曲和用户歌单适配给这两个原版页面。
 - **资料库分类页**：分类行打开 FrontAMPages 原版 `PlaylistsListView`、`AlbumsGridView`、`SongsListView`、`ArtistsListView`；`FrontAMMusicRouteHost.swift` 只做路由分发。

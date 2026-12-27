@@ -93,13 +93,9 @@ struct MusicLibraryView: View {
     @StateObject private var hub = MediaHub.shared
     @State private var home = FrontAMMusicHomeController()
     @State private var libraryHome = FrontAMMusicLibraryHomeController()
-    @State private var playerModel = FrontAMMusicPlayerHostModel()
     @State private var segment: MusicLibrarySegment = .home
     @State private var path: [MusicDestination] = []
     @State private var showSearch = false
-    @State private var showNowPlaying = false
-    @State private var nowPlayingPage: MusicNowPlayingPage = .artwork
-    @State private var nowPlayingPageRequest: NowPlayingPageRequest?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -162,19 +158,6 @@ struct MusicLibraryView: View {
             }
             .accessibilityLabel("搜索在线音乐")
         })
-        .environment(\.songPlaybackIndicatorsActive, !showNowPlaying)
-        .modifier(FrontAMMusicPlayerPopupModifier(
-            isPresented: $showNowPlaying,
-            model: playerModel,
-            initialPage: nowPlayingPage,
-            pageRequest: nowPlayingPageRequest
-        ))
-        .environment(playerModel.playerState)
-        .environment(playerModel.services.actions)
-        .background(FrontAMMusicAddToPlaylistPresenter(center: playerModel.addCenter))
-        .overlay {
-            MusicPlaybackErrorAlert(enabled: !showNowPlaying && !showSearch)
-        }
     }
 
     // MARK: - Routing
@@ -205,30 +188,6 @@ struct MusicLibraryView: View {
     private func prepareDemoLaunchIfNeeded() {
         guard MediaDemo.isEnabled else { return }
         let arguments = ProcessInfo.processInfo.arguments
-        let demoPlayer = MusicPlayerStore.shared
-        guard let firstTrack = MusicDemoData.tracks.first else { return }
-
-        if demoPlayer.currentTrack == nil {
-            demoPlayer.select(firstTrack, in: MusicDemoData.tracks)
-        }
-
-        if arguments.contains("-demoNowPlaying") || arguments.contains("-demoLyrics") || arguments.contains("-demoMusicPlayer") {
-            let queue = MusicDemoData.recommendedPlaylists.first?.tracks ?? MusicDemoData.tracks
-            let track = queue.first ?? firstTrack
-            demoPlayer.select(track, in: queue)
-            demoPlayer.play(track, in: queue)
-            if arguments.contains("-demoLyrics") {
-                let preview = min(64, max(0, demoPlayer.duration * 0.25))
-                demoPlayer.seek(to: preview / max(demoPlayer.duration, 1))
-                nowPlayingPage = .lyrics
-                nowPlayingPageRequest = NowPlayingPageRequest(id: 1, page: .lyrics)
-            } else {
-                nowPlayingPage = .artwork
-                nowPlayingPageRequest = nil
-            }
-            showNowPlaying = true
-        }
-
         if arguments.contains("-demoMusicLibrary") {
             segment = .library
         }

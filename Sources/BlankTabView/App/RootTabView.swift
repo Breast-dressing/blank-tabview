@@ -1,9 +1,18 @@
+import FrontAM
 import SwiftUI
 
 struct RootTabView: View {
     @State private var selection: AppTab = AppTab.launchTab
+    @State private var playerModel = FrontAMMusicPlayerHostModel()
+    @State private var showNowPlaying = false
+    @State private var nowPlayingPage: MusicNowPlayingPage = .artwork
+    @State private var nowPlayingPageRequest: NowPlayingPageRequest?
 
-    var body: some View {
+    /// The four-tab shell. The original FrontAM player popup is attached here,
+    /// at the same level as NeoMusic's FrontAMTabs, so the bar sits above the
+    /// tab bar and the expanded player covers the shell instead of living in
+    /// the music tab's content.
+    private var tabs: some View {
         TabView(selection: $selection) {
             Tab(AppTab.profile.title, systemImage: AppTab.profile.systemImage, value: .profile) {
                 ProfilePage()
@@ -18,6 +27,23 @@ struct RootTabView: View {
                 PhotoLibraryView()
             }
         }
+        .modifier(FrontAMMusicPlayerPopupModifier(
+            isPresented: $showNowPlaying,
+            model: playerModel,
+            initialPage: nowPlayingPage,
+            pageRequest: nowPlayingPageRequest
+        ))
+        .environment(playerModel.playerState)
+        .environment(playerModel.services.actions)
+        .environment(\.songPlaybackIndicatorsActive, !showNowPlaying)
+        .background(FrontAMMusicAddToPlaylistPresenter(center: playerModel.addCenter))
+        .overlay {
+            MusicPlaybackErrorAlert(enabled: !showNowPlaying)
+        }
+    }
+
+    var body: some View {
+        tabs
         // 仅用于 CI 截图核对：-demoSources 时直接展示媒体源管理页。
         .fullScreenCover(isPresented: .constant(ProcessInfo.processInfo.arguments.contains("-demoSources"))) {
             MediaSourcesView()
@@ -111,7 +137,41 @@ struct RootTabView: View {
             )
         }
         .task {
+            prepareDemoPlayerIfNeeded()
             await MediaHub.shared.start()
+        }
+    }
+
+    private func prepareDemoPlayerIfNeeded() {
+        guard MediaDemo.isEnabled else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        let musicFlags = [
+            "-demoMusic", "-demoMusicLibrary", "-demoMusicPlaylist", "-demoMusicSearch",
+            "-demoNowPlaying", "-demoLyrics", "-demoMusicPlayer"
+        ]
+        guard musicFlags.contains(where: { arguments.contains($0) }) else { return }
+
+        let demoPlayer = MusicPlayerStore.shared
+        guard let firstTrack = MusicDemoData.tracks.first else { return }
+        if demoPlayer.currentTrack == nil {
+            demoPlayer.select(firstTrack, in: MusicDemoData.tracks)
+        }
+
+        if arguments.contains("-demoNowPlaying") || arguments.contains("-demoLyrics") || arguments.contains("-demoMusicPlayer") {
+            let queue = MusicDemoData.recommendedPlaylists.first?.tracks ?? MusicDemoData.tracks
+            let track = queue.first ?? firstTrack
+            demoPlayer.select(track, in: queue)
+            demoPlayer.play(track, in: queue)
+            if arguments.contains("-demoLyrics") {
+                let preview = min(64, max(0, demoPlayer.duration * 0.25))
+                demoPlayer.seek(to: preview / max(demoPlayer.duration, 1))
+                nowPlayingPage = .lyrics
+                nowPlayingPageRequest = NowPlayingPageRequest(id: 1, page: .lyrics)
+            } else {
+                nowPlayingPage = .artwork
+                nowPlayingPageRequest = nil
+            }
+            showNowPlaying = true
         }
     }
 
