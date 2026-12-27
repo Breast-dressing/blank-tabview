@@ -421,30 +421,89 @@ final class FrontAMMusicPlayerHostModel {
 }
 
 /// Hosts FrontAM's original full-screen player, artwork page, lyrics page and
-/// queue page inside the app's own music tab.
+/// queue page. It is shared by the original mini-player popup so both surfaces
+/// use one PlayerState and one PlayerServices instance.
 struct FrontAMMusicNowPlayingHostView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var model = FrontAMMusicPlayerHostModel()
-    let initialPage: MusicNowPlayingPage
+    let model: FrontAMMusicPlayerHostModel
+    var initialPage: MusicNowPlayingPage = .artwork
+    var isActive = true
+    var onDismiss: (() -> Void)? = nil
+    var pageRequest: NowPlayingPageRequest? = nil
 
     var body: some View {
-        @Bindable var addCenter = model.addCenter
-        FullScreenPlayerView(
+        player
+            .preferredColorScheme(.dark)
+            .background(MusicPlaybackErrorAlert())
+    }
+
+    @ViewBuilder private var player: some View {
+        let content = FullScreenPlayerView(
             player: model.playerState,
             services: model.services,
             initialPage: initialPage.frontAMPage,
-            isActive: true,
-            onDismiss: { dismiss() }
+            isActive: isActive,
+            onDismiss: onDismiss,
+            artworkTransition: FrontAMPopupArtworkTransition()
         )
-        .preferredColorScheme(.dark)
-        .background(MusicPlaybackErrorAlert())
-        .sheet(item: $addCenter.pendingTrack) { track in
-            FrontAMAddToPlaylistSheet(track: track)
+        if let pageRequest {
+            content
+                .environment(\.nowPlayingPageRequest, pageRequest)
+                .id(pageRequest.id)
+        } else {
+            content
         }
     }
 }
 
-private struct FrontAMAddToPlaylistSheet: View {
+/// Applies FrontAM's original popup mini player (and its expandable original
+/// full player) to the music page. The bar, drag interaction and controls are
+/// all provided by FrontAMPlayerPopup; this wrapper only connects the app's
+/// shared player model and current demo page.
+struct FrontAMMusicPlayerPopupModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let model: FrontAMMusicPlayerHostModel
+    let initialPage: MusicNowPlayingPage
+    let pageRequest: NowPlayingPageRequest?
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.modifier(
+            FrontAMPlayerPopup(
+                isPresented: $isPresented,
+                artwork: model.services.artwork,
+                barColorScheme: colorScheme,
+                missingArtwork: {
+                    ArtworkView(artwork: .missing, cornerRadius: 3)
+                        .environment(\.nativeArtworkSurfaceEnabled, false)
+                },
+                expandedContent: { isActive, dismiss in
+                    FrontAMMusicNowPlayingHostView(
+                        model: model,
+                        initialPage: initialPage,
+                        isActive: isActive,
+                        onDismiss: dismiss,
+                        pageRequest: pageRequest
+                    )
+                }
+            )
+        )
+    }
+}
+
+/// Lets the original popup bar and full player share one add-to-playlist sheet
+/// at the music-page level, matching NeoMusic's single AppShell-level sheet.
+struct FrontAMMusicAddToPlaylistPresenter: View {
+    @Bindable var center: FrontAMAddToPlaylistCenter
+
+    var body: some View {
+        Color.clear
+            .sheet(item: $center.pendingTrack) { track in
+                FrontAMAddToPlaylistSheet(track: track)
+            }
+    }
+}
+
+struct FrontAMAddToPlaylistSheet: View {
     let track: MusicTrack
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var library = MusicLibraryStore.shared

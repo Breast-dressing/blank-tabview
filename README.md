@@ -6,7 +6,7 @@ SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每�
 | --- | --- | --- |
 | 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
 | 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、SwiftUI 原生 page 分页指示器（图片内底部）、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、从主图下缘开始压在镜像上的「继续观看」区域、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
-| 音乐 | `Features/Music/MusicLibraryView.swift` | 直接使用 FrontAMPages 原版 `HomeFeedView`（主页）、`LibraryHomeView`（资料库）与 `PlaylistDetailView`（歌单）；全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，在线数据使用 NeoMusic 原版客户端 |
+| 音乐 | `Features/Music/MusicLibraryView.swift` | 直接使用 FrontAMPages 原版 `HomeFeedView`（主页）、`LibraryHomeView`（资料库）与 `PlaylistDetailView`（歌单）；迷你播放条 / 播放弹窗、全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，在线数据使用 NeoMusic 原版客户端 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
 - 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
@@ -82,15 +82,16 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 ## 音乐页（NeoMusic 原始音乐模块接入）
 
-音乐页现在**直接接入了 NeoMusic 使用的原始 SwiftUI 音乐模块**，不是在工程内重新仿写首页、资料库、播放器和歌单：
+音乐页现在**直接接入了 NeoMusic 使用的原始 SwiftUI 音乐模块**，不是在工程内重新仿写首页、资料库、迷你播放器、播放器和歌单：
 
 - 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM) `0.4.4`（`project.yml` 的 `packages`）。
 - 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
+- **迷你播放器 / 播放弹窗**：直接使用 `FrontAMPopup` 的 `FrontAMPlayerPopup`；原版悬浮播放条、封面、标题跑马灯、播放 / 下一首、展开与下滑收起由该包及其 LNPopup 依赖提供。`FrontAMMusicHost.swift` 只提供共享 `PlayerState` / `PlayerServices`，自写 `MusicMiniPlayer` 已删除。
 - 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
 - **首页 / 资料库**：`HomeFeedView` 与 `LibraryHomeView` 直接来自 `FrontAMPages`；原版快速动作卡片、推荐歌单 / 新歌内容架、置顶区、最近添加网格、分类行和工具栏保留。`FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift` 只负责把本应用的在线推荐、本地专辑、喜爱歌曲和用户歌单适配给这两个原版页面。
 - **资料库分类页**：分类行打开 FrontAMPages 原版 `PlaylistsListView`、`AlbumsGridView`、`SongsListView`、`ArtistsListView`；`FrontAMMusicRouteHost.swift` 只做路由分发。
 - **在线数据**：在 `Features/Music/NeoMusicOnline/` 中适配使用 NeoMusic 原版的 `NeteaseAccountClient`、`NeteaseMusicClient` 与 `NeteaseSearchClient`（EAPI / WEAPI 加密传输、公开推荐、新歌、搜索、歌单详情、歌词与音源），只移除账号写入 / 下载等未使用函数，并以 `nil` credential 调用公开路径；不包含账号登录界面和登录状态。
-- 本应用仍保留自己的四标签框架、音乐页顶部的「主页 / 资料库」分段切换、迷你播放器、搜索和本地 / 在线队列引擎；新增的 `FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift`、`FrontAMMusicHost.swift`、`FrontAMMusicPlaylistHost.swift` 与 `FrontAMMusicRouteHost.swift` 只做数据源、播放状态和路由适配。
+- 本应用仍保留自己的四标签框架、音乐页顶部的「主页 / 资料库」分段切换、搜索和本地 / 在线队列引擎；新增的 `FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift`、`FrontAMMusicHost.swift`、`FrontAMMusicPlaylistHost.swift` 与 `FrontAMMusicRouteHost.swift` 只做数据源、播放状态和路由适配。
 - 未嵌入 NeoMusic 的整套 AppShell、账号登录、FFmpegAudio / AudioTags 本地音频引擎和 Nuke 图片管线。
 
 | 能力 | 实现 |
@@ -98,6 +99,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | 在线数据 | NeoMusic 原版 Netease 客户端（`Features/Music/NeoMusicOnline/`）以无账号凭证调用公开接口：推荐歌单、新歌、搜索歌曲 / 歌单、歌单详情、歌词、免费歌曲播放地址；`NeteaseMusicAPI.swift` 保留为门面和离线解码测试入口 |
 | 主页 | 直接使用 FrontAMPages 原版 `HomeFeedView`；原版快速动作卡片（每日推荐 / 心动模式 / 热歌 / 漫游）、推荐歌单与新歌速递内容架、下拉刷新和错误重试来自 FrontAM；`FrontAMMusicHomeController.swift` 提供公开在线数据与播放路由 |
 | 资料库 | 直接使用 FrontAMPages 原版 `LibraryHomeView`；原版置顶区、分类行、最近添加网格、工具栏与新建歌单来自 FrontAM；`FrontAMMusicLibraryHomeController.swift` 把喜爱歌曲、用户歌单和本地专辑适配为原版 `LibraryShelfItem`，并保留会话内置顶排序 |
+| 迷你播放器 | 直接使用 FrontAMPopup 原版 `FrontAMPlayerPopup`；原版悬浮播放条与展开全屏播放器共用同一 `PlayerState` / `PlayerServices`；未使用自绘播放条 |
 | 播放器 | 直接使用 FrontAM 原版 `FullScreenPlayerView`（含原版歌词页、队列页、收藏与菜单）；`FrontAMMusicHost.swift` 把原有 AVPlayer 队列适配成 `PlayerPlaybackSource`，并注入歌词、封面、收藏和「加入歌单」服务 |
 | 歌词 | LRC 多时间戳、`[offset:ms]`、翻译合并仍由本应用解析；原版 FrontAM 歌词页负责渲染、逐行高亮与滚动（`FrontAMMusicHost.swift`、`MusicLyrics.swift`） |
 | 歌单 | 直接使用 FrontAMPages 原版 `PlaylistDetailView`；`FrontAMMusicPlaylistHost.swift` 把喜爱歌曲、本地专辑、用户歌单、在线歌单和播放队列适配为 `FrontAMPlaylistSource`；原版列表、菜单和编辑入口可用；喜爱与歌单持久化到 Application Support 的 `Music/` |
@@ -107,7 +109,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 **在线范围与限制**：当前只接入公开只读数据与免登录可播放的免费曲目；不包含网易云账号登录、账号歌单写入、收藏写入、云歌单与下载。VIP 或版权受限曲目会在播放时提示无可用完整音源。**在线数据层已改用 NeoMusic 原版客户端**；按本次确认的范围，`NeteaseAccountClient` 仍保留 EAPI / WEAPI 与公开请求能力，但不接入账号登录流程，`NeteaseCredential` 一律传 `nil`。示范播放器与歌词在演示模式下使用内置定时模拟，用于截图与界面核对；真实本地 / 在线音源使用 AVPlayer。已开启 `UIBackgroundModes: audio`。
 
-**许可提示**：FrontAM 的 `FrontAMCore` / `FrontAMNavigation` / `FrontAMPages` 为 MIT；`FrontAMPlayer` 包含来自上游的 GPL-3.0 部分，链接 `FrontAM` 伞形产品时也会包含这些 GPL-3.0 部分。对外分发本应用时需按 GPL-3.0 处理相应义务，详见 `MUSIC-NOTICE.md` 与 FrontAM 包内的许可文件。
+**许可提示**：FrontAM 的 `FrontAMCore` / `FrontAMNavigation` / `FrontAMPages` / `FrontAMPopup`（含 LNPopup 依赖）为 MIT；`FrontAMPlayer` 包含来自上游的 GPL-3.0 部分，链接 `FrontAM` 伞形产品时也会包含这些 GPL-3.0 部分。对外分发本应用时需按 GPL-3.0 处理相应义务，详见 `MUSIC-NOTICE.md` 与 FrontAM 包内的许可文件。
 
 ## 图表
 

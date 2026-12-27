@@ -88,16 +88,18 @@ final class MusicDiscoveryModel: ObservableObject {
 }
 
 /// 音乐页：直接用 NeoMusic / FrontAM 原版的 HomeFeedView 与 LibraryHomeView，
-/// 底部仍由四标签应用承载迷你播放器，全屏播放、歌词与原版歌单页保持。
+/// 迷你播放器和可展开的播放页使用 FrontAM 原版 FrontAMPlayerPopup。
 struct MusicLibraryView: View {
     @StateObject private var hub = MediaHub.shared
     @State private var home = FrontAMMusicHomeController()
     @State private var libraryHome = FrontAMMusicLibraryHomeController()
+    @State private var playerModel = FrontAMMusicPlayerHostModel()
     @State private var segment: MusicLibrarySegment = .home
     @State private var path: [MusicDestination] = []
     @State private var showSearch = false
     @State private var showNowPlaying = false
     @State private var nowPlayingPage: MusicNowPlayingPage = .artwork
+    @State private var nowPlayingPageRequest: NowPlayingPageRequest?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -138,9 +140,6 @@ struct MusicLibraryView: View {
             .sheet(isPresented: $showSearch) {
                 MusicSearchView()
             }
-            .fullScreenCover(isPresented: $showNowPlaying) {
-                FrontAMMusicNowPlayingHostView(initialPage: nowPlayingPage)
-            }
             .task {
                 prepareDemoLaunchIfNeeded()
                 async let hubStart: Void = hub.start()
@@ -163,14 +162,18 @@ struct MusicLibraryView: View {
             }
             .accessibilityLabel("搜索在线音乐")
         })
+        .environment(\.songPlaybackIndicatorsActive, !showNowPlaying)
+        .modifier(FrontAMMusicPlayerPopupModifier(
+            isPresented: $showNowPlaying,
+            model: playerModel,
+            initialPage: nowPlayingPage,
+            pageRequest: nowPlayingPageRequest
+        ))
+        .environment(playerModel.playerState)
+        .environment(playerModel.services.actions)
+        .background(FrontAMMusicAddToPlaylistPresenter(center: playerModel.addCenter))
         .overlay {
             MusicPlaybackErrorAlert(enabled: !showNowPlaying && !showSearch)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            MusicMiniPlayer {
-                nowPlayingPage = .artwork
-                showNowPlaying = true
-            }
         }
     }
 
@@ -218,8 +221,10 @@ struct MusicLibraryView: View {
                 let preview = min(64, max(0, demoPlayer.duration * 0.25))
                 demoPlayer.seek(to: preview / max(demoPlayer.duration, 1))
                 nowPlayingPage = .lyrics
+                nowPlayingPageRequest = NowPlayingPageRequest(id: 1, page: .lyrics)
             } else {
                 nowPlayingPage = .artwork
+                nowPlayingPageRequest = nil
             }
             showNowPlaying = true
         }
