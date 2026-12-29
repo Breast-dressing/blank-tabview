@@ -3,7 +3,6 @@ import SwiftUI
 
 struct RootTabView: View {
     @State private var selection: AppTab = AppTab.launchTab
-    @ObservedObject private var playerStore = MusicPlayerStore.shared
     @State private var playerModel = FrontAMMusicPlayerHostModel()
     @State private var showNowPlaying = false
     @State private var nowPlayingPage: MusicNowPlayingPage = .artwork
@@ -15,10 +14,13 @@ struct RootTabView: View {
     /// tab bar and the expanded player covers the shell instead of living in
     /// the music tab's content. FrontAMPlayerPopup itself always presents its
     /// bar (with an empty "not playing" state), so the modifier is only mounted
-    /// while a current song exists; the bar still stays visible when paused.
+    /// while FrontAM has a synced presented song; the bar still stays visible
+    /// when paused. Using the presented track (instead of the backing store's
+    /// track) also avoids mounting the popup before its PlayerState is ready,
+    /// which would close the full player when a demo launch opens it immediately.
     private var tabs: some View {
         Group {
-            if playerStore.currentTrack != nil {
+            if playerModel.playerState.presentedTrack != nil {
                 tabsContent
                     .modifier(FrontAMMusicPlayerPopupModifier(
                         isPresented: $showNowPlaying,
@@ -38,7 +40,7 @@ struct RootTabView: View {
         .overlay {
             MusicPlaybackErrorAlert(enabled: !showNowPlaying)
         }
-        .onChange(of: playerStore.currentTrack == nil) { _, isEmpty in
+        .onChange(of: playerModel.playerState.presentedTrack == nil) { _, isEmpty in
             if isEmpty {
                 showNowPlaying = false
             }
