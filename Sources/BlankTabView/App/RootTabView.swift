@@ -3,16 +3,49 @@ import SwiftUI
 
 struct RootTabView: View {
     @State private var selection: AppTab = AppTab.launchTab
+    @ObservedObject private var playerStore = MusicPlayerStore.shared
     @State private var playerModel = FrontAMMusicPlayerHostModel()
     @State private var showNowPlaying = false
     @State private var nowPlayingPage: MusicNowPlayingPage = .artwork
     @State private var nowPlayingPageRequest: NowPlayingPageRequest?
+    @State private var musicNavigation = MusicLibraryNavigationState()
 
     /// The four-tab shell. The original FrontAM player popup is attached here,
     /// at the same level as NeoMusic's FrontAMTabs, so the bar sits above the
     /// tab bar and the expanded player covers the shell instead of living in
-    /// the music tab's content.
+    /// the music tab's content. FrontAMPlayerPopup itself always presents its
+    /// bar (with an empty "not playing" state), so the modifier is only mounted
+    /// while a current song exists; the bar still stays visible when paused.
     private var tabs: some View {
+        Group {
+            if playerStore.currentTrack != nil {
+                tabsContent
+                    .modifier(FrontAMMusicPlayerPopupModifier(
+                        isPresented: $showNowPlaying,
+                        model: playerModel,
+                        initialPage: nowPlayingPage,
+                        pageRequest: nowPlayingPageRequest
+                    ))
+            } else {
+                tabsContent
+            }
+        }
+        .environment(playerModel.playerState)
+        .environment(playerModel.services.actions)
+        .environment(\.songPlaybackIndicatorsActive, !showNowPlaying)
+        .environment(musicNavigation)
+        .background(FrontAMMusicAddToPlaylistPresenter(center: playerModel.addCenter))
+        .overlay {
+            MusicPlaybackErrorAlert(enabled: !showNowPlaying)
+        }
+        .onChange(of: playerStore.currentTrack == nil) { _, isEmpty in
+            if isEmpty {
+                showNowPlaying = false
+            }
+        }
+    }
+
+    private var tabsContent: some View {
         TabView(selection: $selection) {
             Tab(AppTab.profile.title, systemImage: AppTab.profile.systemImage, value: .profile) {
                 ProfilePage()
@@ -26,19 +59,6 @@ struct RootTabView: View {
             Tab(AppTab.photos.title, systemImage: AppTab.photos.systemImage, value: .photos) {
                 PhotoLibraryView()
             }
-        }
-        .modifier(FrontAMMusicPlayerPopupModifier(
-            isPresented: $showNowPlaying,
-            model: playerModel,
-            initialPage: nowPlayingPage,
-            pageRequest: nowPlayingPageRequest
-        ))
-        .environment(playerModel.playerState)
-        .environment(playerModel.services.actions)
-        .environment(\.songPlaybackIndicatorsActive, !showNowPlaying)
-        .background(FrontAMMusicAddToPlaylistPresenter(center: playerModel.addCenter))
-        .overlay {
-            MusicPlaybackErrorAlert(enabled: !showNowPlaying)
         }
     }
 

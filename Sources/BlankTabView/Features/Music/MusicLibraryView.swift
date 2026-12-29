@@ -1,4 +1,5 @@
 import FrontAM
+import Observation
 import SwiftUI
 
 enum MusicLibrarySegment: String, CaseIterable, Identifiable {
@@ -18,6 +19,16 @@ enum MusicLibrarySegment: String, CaseIterable, Identifiable {
 enum MusicDestination: Hashable {
     case playlist(MusicPlaylist)
     case route(LibraryRoute)
+}
+
+/// Music-tab navigation state is owned by the root shell so it survives the
+/// initial conditional mount of the original player popup.
+@MainActor
+@Observable
+final class MusicLibraryNavigationState {
+    var segment: MusicLibrarySegment = .home
+    var path: [MusicDestination] = []
+    var showSearch = false
 }
 
 @MainActor
@@ -87,20 +98,19 @@ final class MusicDiscoveryModel: ObservableObject {
     }
 }
 
-/// 音乐页：直接用 NeoMusic / FrontAM 原版的 HomeFeedView 与 LibraryHomeView，
-/// 迷你播放器和可展开的播放页使用 FrontAM 原版 FrontAMPlayerPopup。
+/// 音乐页：直接用 NeoMusic / FrontAM 原版的 HomeFeedView 与 LibraryHomeView。
+/// 迷你播放器和可展开的播放页由根 TabView 上的 FrontAMPlayerPopup 提供。
 struct MusicLibraryView: View {
     @StateObject private var hub = MediaHub.shared
     @State private var home = FrontAMMusicHomeController()
     @State private var libraryHome = FrontAMMusicLibraryHomeController()
-    @State private var segment: MusicLibrarySegment = .home
-    @State private var path: [MusicDestination] = []
-    @State private var showSearch = false
+    @Environment(MusicLibraryNavigationState.self) private var navigationState
 
     var body: some View {
-        NavigationStack(path: $path) {
+        @Bindable var navigation = navigationState
+        NavigationStack(path: $navigation.path) {
             VStack(spacing: 0) {
-                Picker("音乐内容", selection: $segment) {
+                Picker("音乐内容", selection: $navigation.segment) {
                     ForEach(MusicLibrarySegment.allCases) { item in
                         Text(item.title).tag(item)
                     }
@@ -110,7 +120,7 @@ struct MusicLibraryView: View {
                 .padding(.top, 2)
                 .padding(.bottom, 8)
 
-                switch segment {
+                switch navigation.segment {
                 case .home:
                     HomeFeedView(model: home.model)
                 case .library:
@@ -133,7 +143,7 @@ struct MusicLibraryView: View {
                     FrontAMMusicRouteHostView(route: route, controller: libraryHome)
                 }
             }
-            .sheet(isPresented: $showSearch) {
+            .sheet(isPresented: $navigation.showSearch) {
                 MusicSearchView()
             }
             .task {
@@ -152,7 +162,7 @@ struct MusicLibraryView: View {
         .environment(\.artworkLoadAction, ArtworkLoadAction(artworkProvider: home.artworkLoader))
         .environment(\.frontAMPageToolbarAccessory, FrontAMPageToolbarAccessory {
             Button {
-                showSearch = true
+                navigationState.showSearch = true
             } label: {
                 Image(systemName: "magnifyingglass")
             }
@@ -164,9 +174,9 @@ struct MusicLibraryView: View {
 
     private func openRoute(_ route: LibraryRoute) {
         if let playlist = resolvePlaylist(route) {
-            path.append(.playlist(playlist))
+            navigationState.path.append(.playlist(playlist))
         } else {
-            path.append(.route(route))
+            navigationState.path.append(.route(route))
         }
     }
 
@@ -189,13 +199,15 @@ struct MusicLibraryView: View {
         guard MediaDemo.isEnabled else { return }
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-demoMusicLibrary") {
-            segment = .library
+            navigationState.segment = .library
         }
-        if arguments.contains("-demoMusicPlaylist"), let playlist = MusicDemoData.recommendedPlaylists.first {
-            path.append(.playlist(playlist))
+        if arguments.contains("-demoMusicPlaylist"),
+           let playlist = MusicDemoData.recommendedPlaylists.first,
+           !navigationState.path.contains(.playlist(playlist)) {
+            navigationState.path.append(.playlist(playlist))
         }
         if arguments.contains("-demoMusicSearch") {
-            showSearch = true
+            navigationState.showSearch = true
         }
     }
 }

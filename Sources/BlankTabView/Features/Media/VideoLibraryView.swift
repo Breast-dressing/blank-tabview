@@ -3,7 +3,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// 影视页：系统分组背景 + 成员详情同款镜像头图，继续观看信息压在镜像渐隐上。
+/// 影视页：系统分组背景，顶部直接展示继续观看和全部视频。
 struct VideoLibraryView: View {
     @StateObject private var hub = MediaHub.shared
     @StateObject private var watchProgress = MediaWatchProgressStore.shared
@@ -11,42 +11,34 @@ struct VideoLibraryView: View {
     @State private var showSources = false
     @State private var showSearch = false
     @State private var selectedConnectionID: UUID?
-    @State private var featuredIndex = 0
 
     private var sourceVideos: [MediaItem] {
         guard let selectedConnectionID else { return hub.videos }
         return hub.videos.filter { $0.connectionId == selectedConnectionID }
     }
 
-    private var featuredVideos: [MediaItem] {
-        Array(sourceVideos.prefix(3))
-    }
-
     var body: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                ZStack {
-                    Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-                    if sourceVideos.isEmpty {
-                        emptyState
-                    } else {
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 24) {
-                                heroWithContinue(width: proxy.size.width)
-                                allRow
-                                metadataStatus
-                            }
-                            .padding(.bottom, 28)
+            ZStack {
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+                if sourceVideos.isEmpty {
+                    emptyState
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 24) {
+                            continueWatchingSection
+                            allRow
+                            metadataStatus
                         }
-                        .scrollIndicators(.hidden)
-                        .ignoresSafeArea(edges: .top)
+                        .padding(.top, 8)
+                        .padding(.bottom, 28)
                     }
+                    .scrollIndicators(.hidden)
                 }
             }
             .navigationTitle(AppTab.video.title)
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbarTitleLeading()
-            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     searchButton
@@ -70,11 +62,6 @@ struct VideoLibraryView: View {
                 if hub.isDemoMode, selected == nil,
                    ProcessInfo.processInfo.arguments.contains("-demoVideoDetail") {
                     selected = sourceVideos.first
-                }
-            }
-            .onChange(of: sourceVideos.count) { _, newCount in
-                if featuredIndex >= max(1, min(newCount, 3)) {
-                    featuredIndex = 0
                 }
             }
             .onChange(of: hub.connections.map(\.id)) { _, ids in
@@ -139,114 +126,6 @@ struct VideoLibraryView: View {
         .accessibilityLabel("搜索影视")
     }
 
-    // MARK: - 沉浸式主推
-
-    private var featuredMirrorSource: MediaImageSource? {
-        guard featuredVideos.indices.contains(featuredIndex) else { return nil }
-        let item = featuredVideos[featuredIndex]
-        return item.primaryImageSource ?? item.backdropImageSource
-    }
-
-    /// 头图分页器：主图是正方形，使用 SwiftUI 原生 page 指示器，指示器位于图片内的底部。
-    private func heroCarousel(width: CGFloat) -> some View {
-        TabView(selection: $featuredIndex) {
-            ForEach(Array(featuredVideos.enumerated()), id: \.element.id) { index, item in
-                Button {
-                    selected = item
-                } label: {
-                    heroPage(item, width: width)
-                }
-                .buttonStyle(.plain)
-                .tag(index)
-            }
-        }
-        .tabViewStyle(.page(indexDisplayMode: .always))
-        .indexViewStyle(.page(backgroundDisplayMode: .always))
-        .frame(width: width, height: width)
-    }
-
-    /// 主图下方是成员详情同款镜像；继续观看区域从主图下缘开始，直接压在镜像上。
-    private func heroWithContinue(width: CGFloat) -> some View {
-        let mirrorHeight = width * FanMedalHero.fadeScale
-        return ZStack(alignment: .top) {
-            VStack(spacing: 0) {
-                Color.clear.frame(width: width, height: width)
-                MediaHeroMirror(source: featuredMirrorSource)
-                    .frame(width: width, height: mirrorHeight)
-            }
-            .frame(width: width, alignment: .top)
-            .allowsHitTesting(false)
-
-            VStack(spacing: 0) {
-                heroCarousel(width: width)
-                continueWatchingSection
-                    .padding(.top, 12)
-            }
-            .frame(width: width, alignment: .top)
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private func heroPage(_ item: MediaItem, width: CGFloat) -> some View {
-        ZStack(alignment: .bottom) {
-            MediaHeroSquareImage(source: item.primaryImageSource ?? item.backdropImageSource)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-
-            heroGradient
-                .allowsHitTesting(false)
-
-            VStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    if let rating = item.ratingText {
-                        MediaRatingBadge(rating: rating)
-                    }
-                    if let year = item.year {
-                        Text(year)
-                    }
-                    if !item.genres.isEmpty {
-                        Text(item.genres.prefix(2).joined(separator: " / "))
-                    }
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.9))
-
-                Text(item.displayTitle)
-                    .font(.system(size: 34, weight: .bold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-
-                if let overview = item.overview, !overview.isEmpty {
-                    Text(overview)
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.84))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                        .lineSpacing(3)
-                }
-            }
-            .frame(width: max(width - 60, 200))
-            .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
-            // 给图片底部原生分页指示器留出空间，避免压住简介。
-            .padding(.bottom, 48)
-            .frame(maxWidth: .infinity, alignment: .bottom)
-        }
-    }
-
-    private var heroGradient: some View {
-        LinearGradient(
-            stops: [
-                .init(color: .black.opacity(0.5), location: 0.0),
-                .init(color: .black.opacity(0.05), location: 0.18),
-                .init(color: .clear, location: 0.38)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
     // MARK: - 继续观看
 
     private var continueEntries: [ContinueWatchingEntry] {
@@ -255,18 +134,8 @@ struct VideoLibraryView: View {
 
     private var continueWatchingSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("继续观看")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
-                Spacer(minLength: 8)
-                Text("\(continueEntries.count) 部")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-            }
-            .padding(.horizontal, 20)
+            MediaSectionTitle(title: "继续观看", trailing: "\(continueEntries.count) 部")
+                .padding(.horizontal, 20)
 
             if continueEntries.isEmpty {
                 Text("开始播放后，这里会记录观看进度")
@@ -281,7 +150,7 @@ struct VideoLibraryView: View {
                     )
                     .padding(.horizontal, 20)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 12) {
                         ForEach(continueEntries) { entry in
                             Button {
@@ -292,8 +161,12 @@ struct VideoLibraryView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .scrollTargetLayout()
                 }
+                .contentMargins(.horizontal, 20, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
     }

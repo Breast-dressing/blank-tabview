@@ -5,7 +5,7 @@ SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每�
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
 | 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
-| 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景 + 成员详情同款镜像头图（海报顶部方形主图 + 镜像渐变）、SwiftUI 原生 page 分页指示器（图片内底部）、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、从主图下缘开始压在镜像上的「继续观看」区域、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
+| 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、顶部「继续观看」原生横滑列表、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
 | 音乐 | `Features/Music/MusicLibraryView.swift` | 直接使用 FrontAMPages 原版 `HomeFeedView`（主页）、`LibraryHomeView`（资料库）与 `PlaylistDetailView`（歌单）；迷你播放条 / 播放弹窗、全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，在线数据使用 NeoMusic 原版客户端 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
@@ -58,7 +58,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 媒体库在三个媒体标签（影视、音乐、图片）中扫描并展示连接的网盘、NAS 或系统文件夹中的视频、音频、图片；连同「首页」共四个一级标签。
 
-视频页使用与成员详情页一致的系统分组背景（`systemGroupedBackground`，自动适配浅色 / 深色），不用硬编码黑色。主推头图复用成员详情页同款的「海报顶部方形主图 + 镜像模糊渐变」效果（`HeroReflection.heroComposite`，`FanMedalHero.fadeScale`），主图铺满顶部并延伸到状态栏下方，主图下缘叠加居中片名 / 评分 / 类型 / 简介。主图本身就是 SwiftUI 原生 `.page` 分页器的页面，原生分页指示器（`.indexViewStyle`）显示在图片内底部，不再自绘圆点；主图下方是独立的镜像渐隐背景，「继续观看」标题 / 数量和卡片区域从主图下缘开始，直接压在镜像上（不排在镜像之后）。顶部工具栏左侧使用与首页相同的系统工具栏大标题「影视」（`.toolbarTitleDisplayMode(.inlineLarge)` + `.toolbarTitleLeading()`），右侧两个按钮：先是搜索 `Button`，再是显示当前数据源名称的 `Menu`，两者用原生 `ToolbarSpacer` 分成两组；菜单可筛选数据源、管理媒体源和触发扫描，搜索打开原生 `.searchable` 搜索页。头图点击、继续观看卡片和影片行使用原生 `Button`，观看进度使用原生 `ProgressView`，分页使用原生 page 指示器；不保留自绘的分页点或进度条。影视详情页顶部复用同样的方形封面与镜像头图，标题、评分、年份和时长压在封面上；下方排列剧集 / 类型、播放与媒体源、完整简介和文件信息，导航栏透明并使用原生返回按钮。播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
+视频页使用与成员详情页一致的系统分组背景（`systemGroupedBackground`，自动适配浅色 / 深色），不用硬编码黑色。主推头图、镜像背景和分页器已去掉，页面从系统工具栏大标题「影视」下直接开始，顶部是「继续观看」。继续观看的横向列表使用与音乐首页每日推荐同款的 SwiftUI 原生列表 API：`ScrollView(.horizontal)`、`LazyHStack`、`.scrollTargetLayout()`、`.scrollTargetBehavior(.viewAligned)`、`.contentMargins(.horizontal, 20, for: .scrollContent)` 与 `.scrollIndicators(.hidden)`，不再自绘横向滚动或分页指示器。顶部工具栏左侧使用与首页相同的系统工具栏大标题「影视」（`.toolbarTitleDisplayMode(.inlineLarge)` + `.toolbarTitleLeading()`），右侧两个按钮：先是搜索 `Button`，再是显示当前数据源名称的 `Menu`，两者用原生 `ToolbarSpacer` 分成两组；菜单可筛选数据源、管理媒体源和触发扫描，搜索打开原生 `.searchable` 搜索页。继续观看卡片和影片行使用原生 `Button`，观看进度使用原生 `ProgressView`。影视详情页顶部复用同样的方形封面与镜像头图，标题、评分、年份和时长压在封面上；下方排列剧集 / 类型、播放与媒体源、完整简介和文件信息，导航栏透明并使用原生返回按钮。播放时记录进度（Application Support 的 `watch-progress.json`），再次播放会从上次位置继续。
 
 | 能力 | 文件 |
 | --- | --- |
@@ -86,7 +86,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 - 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM) `0.4.4`（`project.yml` 的 `packages`）。
 - 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
-- **迷你播放器 / 播放弹窗**：直接使用 `FrontAMPopup` 的 `FrontAMPlayerPopup`。与 NeoMusic 的 `FrontAMTabs` 一样，它挂在四标签根容器上（不是音乐页内容或底部工具栏内部）；原版悬浮播放条、封面、标题跑马灯、播放 / 下一首、展开与下滑收起由该包及其 LNPopup 依赖提供。`FrontAMMusicHost.swift` 只提供共享 `PlayerState` / `PlayerServices`，自写 `MusicMiniPlayer` 已删除。
+- **迷你播放器 / 播放弹窗**：直接使用 `FrontAMPopup` 的 `FrontAMPlayerPopup`。与 NeoMusic 的 `FrontAMTabs` 一样，它挂在四标签根容器上（不是音乐页内容或底部工具栏内部）；播放条只在存在当前歌曲时挂载，无歌曲时不再显示原版“未在播放”占位条，暂停时仍保留。原版悬浮播放条、封面、标题跑马灯、播放 / 下一首、展开与下滑收起由该包及其 LNPopup 依赖提供。`FrontAMMusicHost.swift` 只提供共享 `PlayerState` / `PlayerServices`，自写 `MusicMiniPlayer` 已删除。
 - 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
 - **首页 / 资料库**：`HomeFeedView` 与 `LibraryHomeView` 直接来自 `FrontAMPages`；原版快速动作卡片、推荐歌单 / 新歌内容架、置顶区、最近添加网格、分类行和工具栏保留。`FrontAMMusicHomeController.swift`、`FrontAMMusicLibraryHomeController.swift` 只负责把本应用的在线推荐、本地专辑、喜爱歌曲和用户歌单适配给这两个原版页面。
 - **资料库分类页**：分类行打开 FrontAMPages 原版 `PlaylistsListView`、`AlbumsGridView`、`SongsListView`、`ArtistsListView`；`FrontAMMusicRouteHost.swift` 只做路由分发。
@@ -99,7 +99,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | 在线数据 | NeoMusic 原版 Netease 客户端（`Features/Music/NeoMusicOnline/`）以无账号凭证调用公开接口：推荐歌单、新歌、搜索歌曲 / 歌单、歌单详情、歌词、免费歌曲播放地址；`NeteaseMusicAPI.swift` 保留为门面和离线解码测试入口 |
 | 主页 | 直接使用 FrontAMPages 原版 `HomeFeedView`；原版快速动作卡片（每日推荐 / 心动模式 / 热歌 / 漫游）、推荐歌单与新歌速递内容架、下拉刷新和错误重试来自 FrontAM；`FrontAMMusicHomeController.swift` 提供公开在线数据与播放路由 |
 | 资料库 | 直接使用 FrontAMPages 原版 `LibraryHomeView`；原版置顶区、分类行、最近添加网格、工具栏与新建歌单来自 FrontAM；`FrontAMMusicLibraryHomeController.swift` 把喜爱歌曲、用户歌单和本地专辑适配为原版 `LibraryShelfItem`，并保留会话内置顶排序 |
-| 迷你播放器 | 直接使用 FrontAMPopup 原版 `FrontAMPlayerPopup`；原版悬浮播放条与展开全屏播放器共用同一 `PlayerState` / `PlayerServices`；未使用自绘播放条 |
+| 迷你播放器 | 直接使用 FrontAMPopup 原版 `FrontAMPlayerPopup`；播放条只在有当前歌曲时挂载（暂停保留），无歌曲时不显示；原版悬浮播放条与展开全屏播放器共用同一 `PlayerState` / `PlayerServices`；未使用自绘播放条 |
 | 播放器 | 直接使用 FrontAM 原版 `FullScreenPlayerView`（含原版歌词页、队列页、收藏与菜单）；`FrontAMMusicHost.swift` 把原有 AVPlayer 队列适配成 `PlayerPlaybackSource`，并注入歌词、封面、收藏和「加入歌单」服务 |
 | 歌词 | LRC 多时间戳、`[offset:ms]`、翻译合并仍由本应用解析；原版 FrontAM 歌词页负责渲染、逐行高亮与滚动（`FrontAMMusicHost.swift`、`MusicLyrics.swift`） |
 | 歌单 | 直接使用 FrontAMPages 原版 `PlaylistDetailView`；`FrontAMMusicPlaylistHost.swift` 把喜爱歌曲、本地专辑、用户歌单、在线歌单和播放队列适配为 `FrontAMPlaylistSource`；原版列表、菜单和编辑入口可用；喜爱与歌单持久化到 Application Support 的 `Music/` |
