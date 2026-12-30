@@ -9,9 +9,14 @@ SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每�
 | 音乐 | `Features/Music/MusicLibraryView.swift` | 直接使用 FrontAMPages 原版 `HomeFeedView`（主页）、`LibraryHomeView`（资料库）与 `PlaylistDetailView`（歌单）；迷你播放条 / 播放弹窗、全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，在线数据使用 NeoMusic 原版客户端 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
-- 标题统一由 `Components/PageTitle.swift` 渲染，页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。
+- 页面标题由系统工具栏标题渲染；页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。`Components/PageTitle.swift` 仍在仓库里，但当前生产路径没有使用它。
 - 异形圆角卡片在 `Components/ProfileCard.swift`：`RoundedRectangle(cornerRadius: 28)` 与左上角一个圆形凸起同色填充、`compositingGroup()` 合成一个连续轮廓，凸起内放头像。几何参数集中在 `ProfileCardMetrics`。
 - Tab 定义集中在 `AppTab.swift`（标题、SF Symbol、raw value 顺序），`RootTabView.swift` 用 `Tab(title:systemImage:value:)` 只挂四个页面，顺序为「首页、影视、音乐、图片」；旧首页/搜索空白页和「更多」入口已删除。
+
+## 文档
+
+- [界面设计规范（新增功能）](Docs/DesignSpec.md)：后续新增功能必须遵守的原生控件、语义字号字重、系统灰底与黑白墨阶规则。
+- [项目页面与代码说明](Docs/CodeGuide.md)：四个标签、全部详情页与弹窗的功能、入口、数据来源和相关源码路径。
 
 ## 「首页」页逻辑（原「我的」，从 Flutter 版全量搬迁）
 
@@ -25,7 +30,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | QQ 音乐签名（SHA1 + 异或 + base64 三段拼接） | `Data/QqSign.swift` |
 | 统一 HTTP 出口（UA / Referer / 超时 / 错误文案） | `Data/QqHttp.swift` |
 | 接口层（家族成员、勋章馆 SSR、排行榜、勋章详情、皮肤） | `Data/QqApi.swift` |
-| 模块分页与皮肤序列扫描（`GetModuleDetail`、`skin_detail.html`） | `Data/QqMedalExtra.swift` |
+| 勋章详情、模块分页与皮肤序列扫描（`GetMedalDetail`、`GetModuleDetail`、`skin_detail.html`、`scanSkins`） | `Data/QqApi+MedalSkin.swift`、`Data/MedalRepository.swift`、`Data/MedalSkins.swift`、`Data/SkinsFeed.swift` |
 | 家族仓库（链接归一化、页面解析、成员拉取与归属） | `Data/FamilyRepository.swift` |
 | 荣誉仓库（按日分组、近 7 天合计、HAR 导入） | `Data/HonorRepository.swift` |
 | 勋章仓库（5 分钟缓存 + in-flight 去重 + Tab 并行补齐 + 皮肤渐进扫描） | `Data/MedalRepository.swift` |
@@ -45,11 +50,11 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | 已获得奖章 | `Features/Detail/MedalsHallView.swift` | 先出 SSR 首屏，再并行补齐其余 Tab（完成一个刷一次）；模块卡前 3 枚勋章，模块可进全部列表，勋章点开 sheet；乐迷 Tab 的勋章改走皮肤页 |
 | 模块全部 | `Features/Detail/MedalModuleView.swift` | `modulePage` 首屏 50，`lastPos` 非空且 `HasNext` 时按 21 追加 |
 | 乐迷皮肤 | `Features/Detail/SkinsView.swift` | 先读本地皮肤缓存，再 `scanSkins` 逐批（20 并发、100 一档、连续 100 空位或超过 2000 停、先拿总数凑齐即停）；按 `categId` 分组、`other` 置末、组内按 `seq` |
-| 皮肤系列 | `Features/Detail/SkinSeriesView.swift` | 系列内全部皮肤网格，点开单皮肤 sheet |
+| 皮肤系列 | `Features/Detail/SkinsView.swift`（`SkinSeriesView` / `SkinSeriesPage`） | 系列内全部皮肤网格，点开单皮肤 sheet |
 | 皮肤详情 | `Features/Detail/SkinDetailSheet.swift` | 大图用 `BGColor` 作底；序号/分类/解锁状态/限定编号/获取日期/全服解锁人数/解锁条件；复制皮肤链接 |
 | 勋章详情 | `Features/Detail/MedalDetailSheet.swift` | `detail(medalId)` → 只留 `picUrl` 非空的等级，优先精确匹配 `medalId`，按 level 升序，多张可左右翻页，日期取 `createTime` |
-| 家族格 | `Features/Detail/FamilyDetailView.swift` | 成员 30s 超时拉取，失败回退本地缓存；家族资料卡（成员数可进列表）+ 本周/上周总荣誉与近 7 天柱状图 + 成员前 5 + 不达标（荣誉 < 500，默认 3 行可展开） |
-| 成员数 / 查看全部 | `Features/Detail/MemberListView.swift` | 家族名 + “成员列表 · 共 N 人” + 全部成员行（铭牌/乐迷牌/荣誉/ID） |
+| 家族格 | `Features/Detail/FamilyDetailView.swift` | 成员 30s 超时拉取，失败回退本地缓存；家族资料卡 + 可选日期范围（最多 92 天）的荣誉 / 付费荣誉圆点图 + 不达标（荣誉 < 500）优先、总计最多 5 人的成员列表；可按当前范围生成分享图 |
+| 成员列表 | `Features/Detail/MemberListView.swift` | 家族名 + “成员列表 · 共 N 人” + 全部成员行（铭牌/乐迷牌/荣誉/ID）；页面实现存在，但当前没有路由入口，实际不可达 |
 | 成员行 | `Features/Detail/MemberDetailView.swift` | `metrics.load(force: true)` 45s + 荣誉分组；失败时用缓存成员资料卡 + 错误卡，成功时复用图表与记录 |
 
 详情页同样零阴影，卡片用 `Components/ProfileKit.swift` 的 `InfoCard`（统一圆角 + 底色）。
@@ -65,7 +70,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | 媒体源 / 媒体条目 / 预设 | `Data/MediaModels.swift` |
 | 凭据（Keychain） | `Data/MediaCredentialStore.swift` |
 | WebDAV 客户端（PROPFIND） | `Data/WebDAVClient.swift` |
-| 递归扫描（WebDAV / 系统文件夹） | `Data/MediaScanner.swift`、`Data/MediaFolderAccess` |
+| 递归扫描（WebDAV / 系统文件夹） | `Data/MediaScanner.swift`（`MediaFolderAccess` 也在该文件） |
 | 自动扫描、自动匹配与持久化 | `Data/MediaHub.swift`、`Data/MediaLibraryStore.swift` |
 | 影视元数据（Cinemeta） | `Data/MediaMetadataService.swift` |
 | 本地音频标签（AVFoundation） | `Data/MediaAudioMetadata.swift` |
@@ -74,9 +79,9 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 - **连接方式**：WebDAV 预设包含群晖、威联通、TrueNAS、Nextcloud / ownCloud、坚果云与 AList（可在 AList 中挂载百度网盘、阿里云盘、夸克网盘、115）；系统「文件」选择器支持 iCloud Drive、OneDrive、Google Drive，以及在「文件」App 中连接过的 SMB 共享（NAS / Windows / Mac）。
 - **自动扫描**：添加连接后自动扫描一次；App 启动时在后台刷新 30 分钟内未更新的媒体源；也可在「媒体源」页手动扫描全部。
-- **自动匹配**：视频文件名会清洗出片名 / 年份 / 季集并查询 Cinemeta 获取海报、简介、评分、类型；本地音频读取标题、艺人、专辑、时长与内嵌封面；WebDAV 音频读取文件标签。
+- **自动匹配**：视频文件名会清洗出片名 / 年份 / 季集并查询 Cinemeta 获取海报、简介、评分、类型；本地音频读取标题、艺人、专辑、时长与内嵌封面；WebDAV 音频目前只使用扫描得到的基础字段，不读取远程内嵌标签。
 - **登录信息**：WebDAV 密码只存 Keychain；索引文件存 Application Support，图片缓存存 Caches。
-- **媒体源管理**：三个媒体页右上角的驱动器按钮打开「媒体源」页，可添加、删除连接并查看扫描进度。
+- **媒体源管理**：影视页和图片页的入口打开「媒体源」页（影视详情也可打开），可添加、删除连接并查看扫描进度；音乐页没有媒体源按钮，但音乐资料库会读取同一媒体库的本地音频。
 
 > 说明：百度 / 阿里 / 夸克等网盘的官方直连接口需要开发者应用与 OAuth，本项目通过 AList / WebDAV 聚合网关或系统文件提供方访问；SMB 也由系统「文件」App 连接后选择文件夹。媒体库模块没有引入第三方开源库；音乐页使用的 FrontAM 依赖见下文。
 
@@ -143,6 +148,9 @@ CI 由 [ios-ci-workflows](https://github.com/wenjinliuu/ios-ci-workflows) 的约
 .ios-ci.yml                      # ios-ci-workflows 配置（xcode 27.2 / ios 27.2）
 project.yml                      # XcodeGen 工程描述
 ci/build.sh                      # 选 Xcode、生成、测试、无签名归档、打包 IPA
+Docs/
+  DesignSpec.md                  # 新增功能设计规范
+  CodeGuide.md                   # 页面与代码说明
 Sources/BlankTabView/
   App/                           # 入口、AppTab、RootTabView
   Components/                    # PageTitle、PageScaffold、ProfileCard、ProfileKit
@@ -151,7 +159,7 @@ Sources/BlankTabView/
   Features/Profile/              # 状态机、票据卡、图表与记录、设置页、路由
   Features/Detail/               # 排行榜、勋章馆、模块、皮肤（含系列与 sheet）、家族、成员
   Features/Media/                # 影视、图片页与媒体源管理
-    Features/Music/                # FrontAM 原版主页 / 资料库 / 播放器 / 歌词 / 歌单 + 适配层
+  Features/Music/                # FrontAM 原版主页 / 资料库 / 播放器 / 歌词 / 歌单 + 适配层
     NeoMusicOnline/              # NeoMusic 原版 Netease 在线传输、模型与搜索客户端
   Resources/DemoMedia.xcassets/  # CI 截图与演示模式用的海报 / 封面 / 照片
   Pages/                         # 首页（ProfilePage，原「我的」）
@@ -162,7 +170,7 @@ Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、
 
 - 不添加 App 图标：工程里没有 `Assets.xcassets`/`.icon`，跑出来的 IPA 使用系统默认图标。
 - 「首页」页（原「我的」）与详情页的真实数据需要 QQ 音乐登录态（家族链接 + 成员 enc_uin）；CI 只保证编译与单测，不联网联调。
-- 家族详情里的 HAR 导入与分享图、成员详情里的巅峰制作人/乐迷灯牌/星光发电站、荣誉记录页不在本次详情页范围内，可直接复用现有仓库层后续补上。
+- 家族详情顶部的文件导入按钮仍是占位（数据层的 HAR 导入尚未接到界面）；成员详情里的巅峰制作人/乐迷灯牌/星光发电站、荣誉记录页不在当前实现范围内。
 - 无签名 IPA 只能用于越狱设备、模拟器侧安装或重签名后使用，不能直接装到未越狱真机。
 
 ## CI 截图
