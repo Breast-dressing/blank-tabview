@@ -12,11 +12,11 @@
 
 ## 1. 项目一览
 
-这是一个四标签的 SwiftUI 应用，显示名为「点点」。代码共 106 个 Swift 文件、约 1.89 万行（其中首页业务与媒体库占主要部分），另有 6 个单元测试文件、57 个测试。
+这是一个四标签的 SwiftUI 应用，显示名为「点点」。代码共 107 个 Swift 文件、约 1.91 万行（其中首页业务与媒体库占主要部分），另有 7 个单元测试文件、61 个测试。
 
 | 标签 | 入口 | 主要功能 |
 | --- | --- | --- |
-| 首页 | `Sources/BlankTabView/Pages/ProfilePage.swift` | 成员票据卡、近 7 天荣誉、乐迷值、荣誉记录；进入排行、勋章、皮肤、家族、成员等详情 |
+| 首页 | `Sources/BlankTabView/Pages/ProfilePage.swift` | 原生成员卡（艺人勋章 + 最多四个家族）、近 7 天荣誉、乐迷值、荣誉记录；勋章图片进乐迷皮肤，家族格进家族详情 |
 | 影视 | `Sources/BlankTabView/Features/Media/VideoLibraryView.swift` | 继续观看、全部视频、按来源筛选、搜索；影视详情与 AVPlayer 播放；媒体源管理 |
 | 音乐 | `Sources/BlankTabView/Features/Music/MusicLibraryView.swift` | FrontAM 原版主页 / 资料库 / 歌单 / 播放器界面；本地与在线免费音乐；搜索、歌词 |
 | 图片 | `Sources/BlankTabView/Features/Media/PhotoLibraryView.swift` | 按月分组的图片网格、全屏图片查看、媒体源管理 |
@@ -27,7 +27,7 @@
 | --- | --- |
 | `Sources/BlankTabView/App/` | 应用入口、`AppTab`、根标签壳 `RootTabView` |
 | `Sources/BlankTabView/Pages/` | 首页 `ProfilePage` |
-| `Sources/BlankTabView/Features/Profile/` | 首页状态机、票据卡、图表 / 记录、设置、路由 |
+| `Sources/BlankTabView/Features/Profile/` | 首页状态机、原生成员卡、图表 / 记录、设置、路由 |
 | `Sources/BlankTabView/Features/Detail/` | 首页业务的所有详情页、详情弹窗、家族 / 成员 / 榜单 / 勋章 / 皮肤模型 |
 | `Sources/BlankTabView/Features/Media/` | 影视、图片、媒体源管理，以及共用媒体视图 |
 | `Sources/BlankTabView/Features/Music/` | 音乐页、播放器、资料库、歌词、FrontAM 适配层；`NeoMusicOnline/` 是在线客户端 |
@@ -98,11 +98,11 @@
   - 背景 `systemGroupedBackground`；
   - 可滚动内容；
   - 右上角齿轮按钮打开设置 sheet。
-- 内容由三部分构成：
-  1. `ProfileTicketCard` 成员票据卡（头像、昵称、家族 / 勋章 / 乐迷牌、四项数据、家族格）；
+- 内容由以下部分构成：
+  1. `ProfileHomeMemberCard` 原生成员卡（`GroupBox`）：左侧艺人勋章，右侧家族列表；
   2. 加载成功且无错误时，`ProfileDetailSection`（近 7 天荣誉柱状图、乐迷值进度、最近 5 组荣誉记录）；
   3. 加载失败时，错误卡和「重新加载」按钮。
-- 没有成员 / 还在加载时，票据卡展示同一套占位样式（`ProfilePage.placeholderMetrics`）。
+- 没有成员 / 还在加载时，成员卡使用空数据样式：显示勋章占位图、「--」和「还没有家族」提示；成员头像、名字和四项指标不再出现在首页卡片。
 
 数据流（`Features/Profile/ProfileViewModel.swift`）：
 
@@ -115,12 +115,15 @@
 7. 设置页关闭后强制重新加载。
 8. 启动参数 `-demoProfile` 时使用内置演示数据，不走网络。
 
-`ProfileTicketCard`（`Features/Profile/ProfileTicketCard.swift`）：
+`ProfileHomeMemberCard`（`Features/Profile/ProfileHomeMemberCard.swift`）：
 
-- 卡片轮廓是自定义 `ProfileTicketShape`，左上角头像压出缺口，虚线两侧有半圆缺口；几何参数集中在 `Components/ProfileCard.swift` 的 `ProfileCardMetrics`。
-- 四项数据：周榜、月榜、乐迷皮肤、已获得奖章；点击回调由 `MemberEntries` 构造。
-- 家族格可进入 `FamilyDetailView`。
-- 入口可点条件在 `MemberEntries.swift`：周 / 月榜需要榜单链接和排名；皮肤需要乐迷勋章；奖章和家族格在成员 ID 合法时可点。
+- 数据由 `ProfileHomeMemberCardContent` 从 `MemberMetrics` 和家族数组映射：
+  - 左侧：勋章图片 `fan.pic`、艺人名（`member.artistName`，空时回退 `fan.name`）、等级（`fan.levelText`，空时回退 `member.medal`）、铭牌编号 `member.fanBadge`；
+  - 右侧：两列 `LazyVGrid`，最多取前 4 个家族，每格显示家族名和 `weekHonor` 对应的「荣誉值」。
+- 卡片本身只使用原生 `GroupBox`、`Button`、`Divider`、`LazyVGrid`、`Text` 和 SF Symbols，没有成员头像、成员名字和四项指标。
+- 左侧勋章图片是乐迷皮肤入口：`ProfilePage` 把 `MemberEntries.skins(metrics)` 交给 `onTapMedal`；没有皮肤目的地时图片不包成按钮。
+- 右侧家族格调用 `onTapFamily`，仍进入 `FamilyDetailView`。
+- 旧的 `ProfileTicketCard`（头像咬口、姓名、四项指标、票据轮廓）仍保留给成员详情页使用；用户要求本次只改首页，成员详情页不改。
 
 `ProfileDetailSection`（`Features/Profile/ProfileDetailSection.swift`）：
 
@@ -134,9 +137,10 @@
 | --- | --- |
 | `Pages/ProfilePage.swift` | 首页视图、NavigationStack、设置 sheet、路由分发 |
 | `Features/Profile/ProfileViewModel.swift` | 首页状态机与演示数据 |
-| `Features/Profile/ProfileTicketCard.swift` | 票据卡 UI |
+| `Features/Profile/ProfileHomeMemberCard.swift` | 首页原生成员卡与数据映射 |
+| `Features/Profile/ProfileTicketCard.swift` | 成员详情页仍在使用的旧票据卡 |
 | `Features/Profile/ProfileDetailSection.swift` | 图表 / 乐迷值 / 荣誉记录 |
-| `Features/Profile/MemberEntries.swift` | 四项数据与家族入口的可点条件与路由构造 |
+| `Features/Profile/MemberEntries.swift` | 成员详情入口与首页乐迷皮肤 / 家族入口的可点条件与路由构造 |
 | `Features/Profile/ProfileDestination.swift` | 全部首页详情路由与系列路由结构 |
 | `Features/Profile/SettingsView.swift`、`SettingsViewModel.swift` | 家族 / 成员设置 |
 
@@ -158,13 +162,13 @@
 | 路由 / 页面 | 从哪里进入 | 文件 | 功能与数据 |
 | --- | --- | --- | --- |
 | 设置 | 首页齿轮 | `Features/Profile/SettingsView.swift` | 见 3.2；原生 Form |
-| 周榜 / 月榜 | 票据卡周榜 / 月榜项 | `Features/Detail/RankDetailView.swift`、`RankDetailModel.swift` | 读取榜单页与各个 tab；`RankTabBar` 桥接系统 `UISegmentedControl`；原生 `List` 展示成员行；行尾可点赞 / 显示完整数量；点击成员进入其「已获得奖章」 |
-| 已获得奖章 | 票据卡或乐迷勋章详情页 | `Features/Detail/MedalsHallView.swift` | 先读本地 `MedalHallSnapshot` 上屏，再按当前 tab 拉首屏；点击其他 tab 时补拉；模块卡显示前三枚；点「全部」进模块页；非乐迷 tab 点勋章开 `MedalDetailSheet`；乐迷 tab 点勋章进入 `FanMedalDetailView` |
+| 周榜 / 月榜 | 成员详情页旧票据卡的周榜 / 月榜项；乐迷勋章详情页 | `Features/Detail/RankDetailView.swift`、`RankDetailModel.swift` | 读取榜单页与各个 tab；`RankTabBar` 桥接系统 `UISegmentedControl`；原生 `List` 展示成员行；行尾可点赞 / 显示完整数量；点击成员进入其「已获得奖章」 |
+| 已获得奖章 | 成员详情页旧票据卡或乐迷勋章详情页 | `Features/Detail/MedalsHallView.swift` | 先读本地 `MedalHallSnapshot` 上屏，再按当前 tab 拉首屏；点击其他 tab 时补拉；模块卡显示前三枚；点「全部」进模块页；非乐迷 tab 点勋章开 `MedalDetailSheet`；乐迷 tab 点勋章进入 `FanMedalDetailView` |
 | 模块全部 | 勋章馆的模块卡「全部」 | `Features/Detail/MedalModuleView.swift` | 按 `LastPos` / `HasNext` 分页（每页 21），滑到底自动续拉；三列格展示全部勋章；点击按 tab 类型弹窗或进入乐迷勋章页 |
-| 乐迷皮肤 | 票据卡皮肤项、乐迷勋章详情页 | `Features/Detail/SkinsView.swift` | `SkinsFeed` 按「勋章 + 成员」注册共享实例；先读本地缓存，再扫皮肤序号逐步覆盖；按 `CategID` 分组；长按系列卡片可重命名 / 隐藏；点系列进 `SkinSeriesView`；点皮肤开 `SkinDetailSheet` |
+| 乐迷皮肤 | **首页成员卡的勋章图片**、成员详情页旧票据卡的皮肤项、乐迷勋章详情页 | `Features/Detail/SkinsView.swift` | `SkinsFeed` 按「勋章 + 成员」注册共享实例；先读本地缓存，再扫皮肤序号逐步覆盖；按 `CategID` 分组；长按系列卡片可重命名 / 隐藏；点系列进 `SkinSeriesView`；点皮肤开 `SkinDetailSheet` |
 | 皮肤系列 | 乐迷皮肤页的系列入口 | `Features/Detail/SkinsView.swift`（`SkinSeriesView` / `SkinSeriesPage`） | 只显示指定系列的全部皮肤，三列平铺；点开同一个皮肤 sheet |
 | 乐迷勋章详情 | 勋章馆乐迷 tab 的勋章 | `Features/Detail/FanMedalDetailView.swift`、`FanMedalModel`、`FanMedalHero.swift` | 顶部歌手头像 + 镜像渐隐头图；成员行；周榜、月榜、乐迷皮肤、已获得奖章入口；乐迷值进度；自定义下拉放大 |
-| 家族详情 | 票据卡家族格 | `Features/Detail/FamilyDetailView.swift`、`FamilyHonorModel.swift` | 成员拉取带 30 秒超时，失败回退本地缓存；区间荣誉与付费荣誉圆点图；日期范围与目标荣誉编辑；按当前范围生成分享图；成员列表优先展示不达标（荣誉 < 500）者、总计最多 5 人；顶部「+」文件导入入口目前没有解析实现 |
+| 家族详情 | 首页成员卡家族格、成员详情页旧票据卡家族格 | `Features/Detail/FamilyDetailView.swift`、`FamilyHonorModel.swift` | 成员拉取带 30 秒超时，失败回退本地缓存；区间荣誉与付费荣誉圆点图；日期范围与目标荣誉编辑；按当前范围生成分享图；成员列表优先展示不达标（荣誉 < 500）者、总计最多 5 人；顶部「+」文件导入入口目前没有解析实现 |
 | 成员详情 | 家族 / 成员列表 / 榜单等成员行 | `Features/Detail/MemberDetailView.swift` | 强制拉取该成员的指标；复用票据卡；下方复用 `ProfileDetailSection`；数据失败时显示成员缓存和错误提示 |
 | 成员列表 | `ProfileDestination.memberList` | `Features/Detail/MemberListView.swift` | 页面实现存在，**当前没有任何代码调用该路由**，实际界面不可达；见第 13 节 |
 | 勋章详情 | 勋章馆 / 模块页中的勋章格 | `Features/Detail/MedalDetailSheet.swift` | 与皮肤详情共用 `DetailSheetShell`；同一勋章多个等级可左右翻页；显示编号与获得时间；通过 `openURL` 打开原勋章页 |
@@ -180,7 +184,7 @@
 - `Data/SkinsFeed.swift`：皮肤加载与分组；`Data/MedalSkins.swift`：皮肤序号扫描；`Data/MedalRepository.swift` 及扩展：勋章馆 / 榜单 / 详情缓存；`Data/MemberMetricsService.swift`：成员四项数据与乐迷值；`Data/HonorRepository.swift`：荣誉记录、分组、每日汇总、HAR 导入；`Data/FamilyRepository.swift`：家族解析与成员归属。
 - 图片：`Data/ImageFileStore.swift` 把皮肤 / 奖章原图下载一次后存到 `Application Support/MedalImages`，页面和弹窗共用本地文件；`Components/RemoteImage.swift` 是头像 / QQ 图床的带请求头加载入口。
 
-> 首页及其子页面的视觉实现带有存量历史：固定点数字号、`ProfileTicketShape`、自绘图表、镜像头图等。这些页面本次不按设计规范改造，新增功能也不应复制这些写法。
+> 首页成员卡已按新增功能设计规范改用原生 `GroupBox`。首页的其余部分以及首页详情页仍带有存量视觉实现：固定点数字号、`ProfileTicketShape`、自绘图表、镜像头图等。这些既有页面本次不按设计规范改造，新增功能也不应复制这些写法。
 
 ---
 
@@ -426,7 +430,7 @@
 | --- | --- | --- |
 | `Components/PageScaffold.swift` | `PageScaffold` | 首页页面骨架：系统大标题、背景、可选滚动、右侧工具栏 |
 | `Components/PageTitle.swift` | `PageTitle` | 旧版页面标题组件；当前生产代码未使用，仅保留 Preview |
-| `Components/ProfileCard.swift` | `ProfileCardMetrics`、`ProfileTicketShape`、`AvatarCircle` | 首页票据卡几何、头像 |
+| `Components/ProfileCard.swift` | `ProfileCardMetrics`、`ProfileTicketShape`、`AvatarCircle` | 成员详情页旧票据卡几何与头像；首页成员卡不再使用 |
 | `Components/ProfileKit.swift` | `InfoCard`、`PillTabsView`、`MemberHeaderBar`、`MedalTileCell`、`MedalTileGrid` | 首页详情页卡面、首页 / 勋章馆的胶囊 tab、成员信息条；`MemberHeaderBar` 用于成员详情加载态；`MedalTile*` 为旧版勋章格，当前主流程未使用 |
 | `Components/ProfileKitCharts.swift` | `DailyBars`、`LabeledRow`、`StateNotice`、`MeBadge`、`DetailScroll` | `StateNotice` 用于详情错误 / 空 / 加载；`LabeledRow` 用于影视文件信息；`DetailScroll` 用于首页详情页；`DailyBars`、`MeBadge` 当前没有调用点 |
 | `Components/SwiftUICharts.swift` | `HonorBarChart`、`HonorDotLineChart`、`SwiftUIMiniBars` | 首页近 7 天柱状图、家族详情圆点图；`SwiftUIMiniBars` 只被 `DailyBars` 使用 |
@@ -522,7 +526,7 @@
 
 → `HonorRepository.groupsOf`
 
-→ `ProfileTicketCard` + `ProfileDetailSection`
+→ `ProfileHomeMemberCard` + `ProfileDetailSection`
 
 - 指标失败时回退到 `AppServices.member` 并显示错误；设置页关闭后强制重载。
 - 成员指标包含周榜 / 月榜排名、皮肤数量、奖章数量、乐迷值、近 7 天荣誉等；排名、皮肤访问等由 `MemberMetricsService` 组合多个仓库数据。
@@ -607,7 +611,7 @@
 | 参数 | 效果 |
 | --- | --- |
 | `-startTab profile` / `video` / `music` / `photos` | 指定首个标签；不带则首页 |
-| `-demoProfile` | 首页填充演示成员、票据卡、图表、荣誉记录 |
+| `-demoProfile` | 首页填充演示成员、四个家族、艺人勋章图片、图表和荣誉记录 |
 | `-demoVideo` | 启用媒体演示库；配合 `-startTab video` 显示演示视频 |
 | `-demoVideoDetail` | 演示模式下自动进入第一条视频的详情 |
 | `-demoMusic` | 启用媒体演示库并显示音乐主页 |
@@ -634,7 +638,7 @@
 
 ### 11.3 测试覆盖
 
-当前 57 个单测，分布如下：
+当前 61 个单测，分布如下：
 
 | 测试文件 | 覆盖内容 |
 | --- | --- |
@@ -643,7 +647,8 @@
 | `Tests/BlankTabViewTests/DetailLogicTests.swift` | 皮肤 Codable、皮肤缓存只留有效图片、成员隔离、模块解析、`DayLabels` |
 | `Tests/BlankTabViewTests/MediaTests.swift` | 媒体类型识别、电影 / 剧集文件名解析、图片源缓存键隔离、WebDAV XML 解析、观看进度计算与相对时间 |
 | `Tests/BlankTabViewTests/MusicTests.swift` | LRC 多时间戳 / 偏移 / 翻译合并、无时间戳回退、网易云响应解码、歌单存储与喜爱切换 |
-| `Tests/BlankTabViewTests/ProfileCardMetricsTests.swift` | 首页票据卡几何参数、头像定位、侧边缺口形状 |
+| `Tests/BlankTabViewTests/ProfileHomeMemberCardTests.swift` | 首页成员卡的勋章图片 / 等级 / NO 铭牌映射、回退字段、家族最多四项、空数据占位 |
+| `Tests/BlankTabViewTests/ProfileCardMetricsTests.swift` | 成员详情页旧票据卡的几何参数、头像定位、侧边缺口形状 |
 
 ### 11.4 构建与 CI
 
@@ -651,7 +656,7 @@
 - `.ios-ci.yml` 指向 Xcode 27.2 / iPhone 18 Pro (iOS 27.2) 模拟器；测试命令由 CI 执行。
 - 本地没有 Xcode；按仓库规则，代码改动通过 GitHub Actions 的 Build & Test 和 UI Screenshot 工作流验证。
 - UI 截图由 `.github/workflows/ui-screenshot.yml` 使用上述演示参数驱动。
-- 本次只增加 Markdown 文档（以及项目协作规则、README 文档链接），不改变应用代码；文档类变更不要求 UI 截图。
+- 设计规范适用于后续新增功能；首页成员卡已按规范改用原生 `GroupBox`，首页其它部分和成员详情页保持存量实现。
 
 ---
 
@@ -662,7 +667,8 @@
 | 四标签顺序 / 标题 / 图标 | `App/AppTab.swift`，根挂载在 `App/RootTabView.swift` |
 | 音乐播放条 / 全屏播放器挂载位置 | `App/RootTabView.swift`，实现接口在 `Features/Music/FrontAMMusicHost.swift` |
 | 首页页面入口 | `Pages/ProfilePage.swift` |
-| 首页票据卡 | `Features/Profile/ProfileTicketCard.swift`，几何在 `Components/ProfileCard.swift` |
+| 首页成员卡 | `Features/Profile/ProfileHomeMemberCard.swift` |
+| 成员详情页旧票据卡 | `Features/Profile/ProfileTicketCard.swift`，几何在 `Components/ProfileCard.swift` |
 | 首页近 7 天图表 | `Features/Profile/ProfileDetailSection.swift` + `Components/SwiftUICharts.swift` |
 | 首页详情路由表 | `Features/Profile/ProfileDestination.swift` |
 | 设置页 | `Features/Profile/SettingsView.swift` + `SettingsViewModel.swift` |

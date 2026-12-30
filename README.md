@@ -1,16 +1,16 @@
 # 点点 · TabView + 媒体库（含「首页」成员页业务逻辑与详情页）
 
-SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每页顶部左侧显示标题；「首页」（原「我的」）标题下方是一个带圆形凸起的**异形圆角卡片**（无阴影，用底色与留白做层次）。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。四个标签全部直接显示在原生底栏，没有「更多」或额外空白标签；App 默认启动页为有内容的「首页」。
+SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每页顶部左侧显示标题；「首页」（原「我的」）标题下方是**原生成员卡**：左侧为艺人勋章图片、艺人名字、等级和 NO 铭牌，右侧为最多两行、每行两个的家族（显示家族名与本周荣誉值）；成员头像、名字和四项指标不再显示。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。四个标签全部直接显示在原生底栏，没有「更多」或额外空白标签；App 默认启动页为有内容的「首页」。
 
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
-| 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 成员票据卡 + 近 7 天荣誉图表 + 荣誉记录，票据卡四项数据与家族格可点进详情（原「我的」页） |
+| 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 原生成员卡 + 近 7 天荣誉图表 + 荣誉记录；成员卡左侧勋章图片进乐迷皮肤，右侧家族格进家族详情（原「我的」页） |
 | 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、顶部「继续观看」原生横滑列表、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
 | 音乐 | `Features/Music/MusicLibraryView.swift` | 直接使用 FrontAMPages 原版 `HomeFeedView`（主页）、`LibraryHomeView`（资料库）与 `PlaylistDetailView`（歌单）；迷你播放条 / 播放弹窗、全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，在线数据使用 NeoMusic 原版客户端 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
 - 页面标题由系统工具栏标题渲染；页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。`Components/PageTitle.swift` 仍在仓库里，但当前生产路径没有使用它。
-- 异形圆角卡片在 `Components/ProfileCard.swift`：`RoundedRectangle(cornerRadius: 28)` 与左上角一个圆形凸起同色填充、`compositingGroup()` 合成一个连续轮廓，凸起内放头像。几何参数集中在 `ProfileCardMetrics`。
+- 首页成员卡在 `Features/Profile/ProfileHomeMemberCard.swift`，使用 SwiftUI 原生 `GroupBox`；旧的异形圆角票据卡仍在 `Components/ProfileCard.swift`，继续供成员详情页复用（`RoundedRectangle(cornerRadius: 28)`、左上角头像缺口、`ProfileCardMetrics` 几何参数）。
 - Tab 定义集中在 `AppTab.swift`（标题、SF Symbol、raw value 顺序），`RootTabView.swift` 用 `Tab(title:systemImage:value:)` 只挂四个页面，顺序为「首页、影视、音乐、图片」；旧首页/搜索空白页和「更多」入口已删除。
 
 ## 文档
@@ -36,24 +36,24 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | 勋章仓库（5 分钟缓存 + in-flight 去重 + Tab 并行补齐 + 皮肤渐进扫描） | `Data/MedalRepository.swift` |
 | 成员指标服务（周榜 / 月榜 / 皮肤 / 奖章 / 乐迷值） | `Data/MemberMetricsService.swift` |
 | 装配入口、成员快照与页面链接 | `Data/AppServices.swift`、`Data/ServiceLookup.swift` |
-| 页面状态机 / 票据卡 / 图表与记录 / 设置页 | `Features/Profile/` |
+| 页面状态机 / 原生成员卡 / 图表与记录 / 设置页 | `Features/Profile/` |
 
 行为对齐 Flutter 版：选中成员变化时清空并重拉；无成员直接结束；已读缓存优先，`force` 绕过；`_openSettings` 保存后 `invalidate()` 再强制重拉；家族本周荣誉优先用成员荣誉汇总，否则回退家族页 `weekHonor`；勋章馆 / 排行榜 / 皮肤均带 TTL 缓存与去重。
 
-## 详情页（从票据卡点进去）
+## 详情页（从成员卡 / 成员详情等进入）
 
-票据卡四个入口与家族格全部可点，可点条件与 Flutter 版一致（周/月需 `rankScheme` 非空且排名非 nil、皮肤需拿得到乐迷勋章、奖章恒可点、家族格恒可点）。路由集中在 `ProfileDestination.swift`，由 `ProfilePage` 的 `NavigationStack(path:)` + `navigationDestination` 分发：
+首页成员卡提供勋章图片（进入乐迷皮肤）和家族格入口；成员详情页复用的旧票据卡仍保留周榜 / 月榜 / 乐迷皮肤 / 已获得奖章四项数据入口与家族格。可点条件与 Flutter 版一致（周/月需 `rankScheme` 非空且排名非 nil、皮肤需拿得到乐迷勋章、奖章恒可点、家族格恒可点）。路由集中在 `ProfileDestination.swift`，由 `ProfilePage` 的 `NavigationStack(path:)` + `navigationDestination` 分发：
 
 | 入口 | 页面 | 业务逻辑 |
 | --- | --- | --- |
-| 周榜 / 月榜 | `Features/Detail/RankDetailView.swift` | `rankPage(scheme)` → 按 tabName 精确/包含定位 Tab，未命中则 `rankTab` 懒加载；单 Tab 隐藏胶囊；行显示名次/头像/铭牌/描述/点赞，`isMe` 显示“我” |
-| 已获得奖章 | `Features/Detail/MedalsHallView.swift` | 先出 SSR 首屏，再并行补齐其余 Tab（完成一个刷一次）；模块卡前 3 枚勋章，模块可进全部列表，勋章点开 sheet；乐迷 Tab 的勋章改走皮肤页 |
+| 周榜 / 月榜 | `Features/Detail/RankDetailView.swift` | 成员详情页旧票据卡的周榜 / 月榜项与乐迷勋章详情页可进；`rankPage(scheme)` → 按 tabName 精确/包含定位 Tab，未命中则 `rankTab` 懒加载；单 Tab 隐藏胶囊；行显示名次/头像/铭牌/描述/点赞，`isMe` 显示“我” |
+| 已获得奖章 | `Features/Detail/MedalsHallView.swift` | 成员详情页旧票据卡与乐迷勋章详情页可进；先出 SSR 首屏，再并行补齐其余 Tab（完成一个刷一次）；模块卡前 3 枚勋章，模块可进全部列表，勋章点开 sheet；乐迷 Tab 的勋章改走皮肤页 |
 | 模块全部 | `Features/Detail/MedalModuleView.swift` | `modulePage` 首屏 50，`lastPos` 非空且 `HasNext` 时按 21 追加 |
-| 乐迷皮肤 | `Features/Detail/SkinsView.swift` | 先读本地皮肤缓存，再 `scanSkins` 逐批（20 并发、100 一档、连续 100 空位或超过 2000 停、先拿总数凑齐即停）；按 `categId` 分组、`other` 置末、组内按 `seq` |
+| 乐迷皮肤 | `Features/Detail/SkinsView.swift` | **首页成员卡的艺人勋章图片**、成员详情页旧票据卡皮肤项或乐迷勋章详情页可进；先读本地皮肤缓存，再 `scanSkins` 逐批（20 并发、100 一档、连续 100 空位或超过 2000 停、先拿总数凑齐即停）；按 `categId` 分组、`other` 置末、组内按 `seq` |
 | 皮肤系列 | `Features/Detail/SkinsView.swift`（`SkinSeriesView` / `SkinSeriesPage`） | 系列内全部皮肤网格，点开单皮肤 sheet |
 | 皮肤详情 | `Features/Detail/SkinDetailSheet.swift` | 大图用 `BGColor` 作底；序号/分类/解锁状态/限定编号/获取日期/全服解锁人数/解锁条件；复制皮肤链接 |
 | 勋章详情 | `Features/Detail/MedalDetailSheet.swift` | `detail(medalId)` → 只留 `picUrl` 非空的等级，优先精确匹配 `medalId`，按 level 升序，多张可左右翻页，日期取 `createTime` |
-| 家族格 | `Features/Detail/FamilyDetailView.swift` | 成员 30s 超时拉取，失败回退本地缓存；家族资料卡 + 可选日期范围（最多 92 天）的荣誉 / 付费荣誉圆点图 + 不达标（荣誉 < 500）优先、总计最多 5 人的成员列表；可按当前范围生成分享图 |
+| 家族格 | `Features/Detail/FamilyDetailView.swift` | 首页成员卡家族格与成员详情页旧票据卡家族格可进；成员 30s 超时拉取，失败回退本地缓存；家族资料卡 + 可选日期范围（最多 92 天）的荣誉 / 付费荣誉圆点图 + 不达标（荣誉 < 500）优先、总计最多 5 人的成员列表；可按当前范围生成分享图 |
 | 成员列表 | `Features/Detail/MemberListView.swift` | 家族名 + “成员列表 · 共 N 人” + 全部成员行（铭牌/乐迷牌/荣誉/ID）；页面实现存在，但当前没有路由入口，实际不可达 |
 | 成员行 | `Features/Detail/MemberDetailView.swift` | `metrics.load(force: true)` 45s + 荣誉分组；失败时用缓存成员资料卡 + 错误卡，成功时复用图表与记录 |
 
@@ -136,7 +136,7 @@ CI 由 [ios-ci-workflows](https://github.com/wenjinliuu/ios-ci-workflows) 的约
 - 工具链：`/Applications/Xcode_27.2.app`，iOS 27.2 SDK，模拟器 iPhone 18 Pro (iOS 27.2)
 - 工程：XcodeGen 2.46.0 生成 `BlankTabView.xcodeproj`（`.xcodeproj` 不提交）
 - 产物：Release、**无签名** `BlankTabView-unsigned.ipa`，上传到 Actions artifact `unsigned-ipa` 与 Release `unsigned-ipa`（构建日志在 Release `ci-logs`）
-- 测试：57 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析、媒体类型识别、文件名解析、图片缓存键、WebDAV XML 解析、观看进度，以及 LRC 多时间戳 / 偏移 / 翻译合并、网易云响应解码、歌单存储与喜爱切换
+- 测试：61 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析、首页成员卡的勋章 / 家族数据映射、媒体类型识别、文件名解析、图片缓存键、WebDAV XML 解析、观看进度，以及 LRC 多时间戳 / 偏移 / 翻译合并、网易云响应解码、歌单存储与喜爱切换
 
 本地不需要 Mac；改代码 push 后读 Actions 的 Build & Test 报告。
 

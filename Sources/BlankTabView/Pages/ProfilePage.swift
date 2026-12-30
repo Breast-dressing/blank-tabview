@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 我的：左上角大标题 + 右侧齿轮；成员票据卡直接贴标题下方。
-/// 票据卡四项数据与家族格可点进详情页（入口规则集中在 MemberEntries）。
+/// 首页：左上角大标题 + 右侧齿轮；标题下方使用原生成员卡（艺人勋章 + 家族列表）。
+/// 成员头像、名字和四项指标不在首页卡片展示；家族格仍可进入家族详情。
 struct ProfilePage: View {
     @StateObject private var model = ProfileViewModel()
     @State private var showSettings = false
@@ -88,33 +88,26 @@ struct ProfilePage: View {
     @ViewBuilder
     private var cardSlot: some View {
         if let metrics = model.metrics {
-            ProfileTicketCard(
-                metrics: metrics,
-                families: model.families,
+            ProfileHomeMemberCard(
+                content: ProfileHomeMemberCardContent(
+                    metrics: metrics,
+                    families: model.families
+                ),
                 weekHonor: { model.weekHonor(of: $0) },
-                onTapWeek: tap(MemberEntries.rank(metrics, monthly: false)),
-                onTapMonth: tap(MemberEntries.rank(metrics, monthly: true)),
-                onTapSkins: tap(MemberEntries.skins(metrics)),
-                onTapMedals: tap(MemberEntries.medals(metrics)),
+                onTapMedal: tap(MemberEntries.skins(metrics)),
                 onTapFamily: { path.append(MemberEntries.family($0)) }
             )
         } else {
-            // 加载中 / 没有成员：一律用同一张票据卡的占位样式，不再出现长条 loading。
-            ProfileTicketCard(
-                metrics: Self.placeholderMetrics,
-                families: [],
+            // 加载中 / 没有成员：使用同一张原生卡片的空数据样式，不显示成员头像或名字。
+            ProfileHomeMemberCard(
+                content: ProfileHomeMemberCardContent(
+                    metrics: MemberMetrics(member: Member()),
+                    families: []
+                ),
                 weekHonor: { _ in 0 }
             )
         }
     }
-
-    /// 未添加成员时的占位数据。
-    static let placeholderMetrics: MemberMetrics = {
-        var member = Member()
-        member.title = "未添加成员"
-        member.fanBadge = "添加家族与成员后可查看数据"
-        return MemberMetrics(member: member)
-    }()
 
     private func tap(_ destination: ProfileDestination?) -> (() -> Void)? {
         guard let destination else { return nil }

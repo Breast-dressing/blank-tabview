@@ -78,7 +78,7 @@ final class ProfileViewModel: ObservableObject {
         loading = false
     }
 
-    /// 演示数据：票据卡、近 7 天图表、乐迷值与荣誉记录都有内容。
+    /// 演示数据：成员卡、近 7 天图表、乐迷值与荣誉记录都有内容。
     private func loadDemo() {
         families = [
             Family(
@@ -88,7 +88,26 @@ final class ProfileViewModel: ObservableObject {
                 honor: "1,284,600",
                 rank: "12",
                 pkWin: "98",
-                members: "36"
+                members: "36",
+                weekHonor: "128460"
+            ),
+            Family(
+                id: "demo-family-2",
+                name: "虞你同行",
+                members: "28",
+                weekHonor: "52340"
+            ),
+            Family(
+                id: "demo-family-3",
+                name: "书欣小窝",
+                members: "19",
+                weekHonor: "22800"
+            ),
+            Family(
+                id: "demo-family-4",
+                name: "月亮船",
+                members: "14",
+                weekHonor: "9600"
             )
         ]
 
@@ -114,6 +133,7 @@ final class ProfileViewModel: ObservableObject {
         metrics.medalDesc = "24"
         metrics.fan = FanMedal(
             name: "乐迷值",
+            pic: "https://y.gtimg.cn/music/photo_new/T001M9840031rIlo4Xka96_1.png",
             levelText: "V87",
             alias: "传奇乐迷",
             rankTitle: "乐迷榜",
