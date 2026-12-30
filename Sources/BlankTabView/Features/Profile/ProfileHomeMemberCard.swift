@@ -57,20 +57,17 @@ struct ProfileHomeMemberCard: View {
             Text(content.artistName)
                 .font(.footnote)
                 .fontWeight(.medium)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .accessibilityLabel("艺人 \(content.artistName)")
 
-            HStack(spacing: 4) {
-                Text(content.medalLevel)
-                    .accessibilityLabel("勋章等级 \(content.medalLevel)")
-
-                Text(content.medalNameplate)
-                    .accessibilityLabel("勋章铭牌 \(content.medalNameplate)")
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
+            Text("\(content.medalLevel) \(content.medalNameplate)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .accessibilityLabel("勋章等级 \(content.medalLevel)，勋章铭牌 \(content.medalNameplate)")
         }
         .frame(width: 104, alignment: .center)
     }
@@ -123,17 +120,17 @@ struct ProfileHomeMemberCard: View {
             onTapFamily?(family)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
+            Text(name)
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
 
-                Text("\(weeklyHonor)荣誉值")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .lineLimit(1)
+            Text("\(weeklyHonor)荣誉值")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

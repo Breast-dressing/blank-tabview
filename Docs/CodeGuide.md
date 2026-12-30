@@ -1,7 +1,7 @@
 # 项目页面与代码说明（BlankTabView）
 
-- 对应源码：`feat/media-library` 分支，代码基线 `c108d88`（2026-12-31）
-- 平台：iOS 27.0+，Swift 5，SwiftUI，XcodeGen；第三方音乐界面依赖 FrontAM 0.4.4
+- 对应源码：`feat/media-library` 分支（2026-12-31）
+- 平台：iOS 27.0+，Swift 5，SwiftUI，XcodeGen；第三方音乐界面依赖 FrontAM 0.4.4（`project.yml` 精确锁定）
 - 配套规范：[界面设计规范（新增功能）](DesignSpec.md)
 
 本文说明**当前代码实际实现了什么、每个页面及子页面在哪里、数据从哪里来**。它是现状说明，不是改造要求。设计规范里的新规则从后续新增功能开始执行；本说明不要求按新规范回头改造现有页面。

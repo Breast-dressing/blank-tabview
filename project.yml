@@ -19,7 +19,8 @@ settings:
 packages:
   FrontAM:
     url: https://github.com/Fab1e2000/FrontAM.git
-    from: "0.4.4"
+    # 当前播放 / 歌单适配层按 0.4.4 API 编写；0.4.x 后续版本已发生不兼容变更。
+    exactVersion: "0.4.4"
 
 targets:
   BlankTabView:

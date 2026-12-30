@@ -89,7 +89,7 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 
 音乐页现在**直接接入了 NeoMusic 使用的原始 SwiftUI 音乐模块**，不是在工程内重新仿写首页、资料库、迷你播放器、播放器和歌单：
 
-- 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM) `0.4.4`（`project.yml` 的 `packages`）。
+- 工程通过 Swift Package 引入 [FrontAM](https://github.com/Fab1e2000/FrontAM)，并在 `project.yml` 中精确锁定为 `0.4.4`（`exactVersion`）；0.4.x 后续小版本有音频质量 / 歌单项 API 变更，不能直接跟随。
 - 全屏播放器、封面页、歌词页和播放队列直接使用 `FrontAMPlayer` 的 `FullScreenPlayerView`；原版收藏、菜单、进度拖动、随机 / 循环与队列页都随包保留。
 - **迷你播放器 / 播放弹窗**：直接使用 `FrontAMPopup` 的 `FrontAMPlayerPopup`。与 NeoMusic 的 `FrontAMTabs` 一样，它挂在四标签根容器上（不是音乐页内容或底部工具栏内部）；播放条只在存在当前歌曲时挂载，无歌曲时不再显示原版“未在播放”占位条，暂停时仍保留。原版悬浮播放条、封面、标题跑马灯、播放 / 下一首、展开与下滑收起由该包及其 LNPopup 依赖提供。`FrontAMMusicHost.swift` 只提供共享 `PlayerState` / `PlayerServices`，自写 `MusicMiniPlayer` 已删除。
 - 歌单详情页直接使用 `FrontAMPages` 的 `PlaylistDetailView`；歌曲列表、排序、菜单、删除确认以及添加 / 编辑入口来自原版。
