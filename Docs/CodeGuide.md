@@ -120,7 +120,7 @@
 - 数据由 `ProfileHomeMemberCardContent` 从 `MemberMetrics` 和家族数组映射：
   - 左侧：勋章图片 `fan.pic`、艺人名（`member.artistName`，空时回退 `fan.name`）、等级（`fan.levelText`，空时回退 `member.medal`）、铭牌编号 `member.fanBadge`；
   - 右侧：两列 `LazyVGrid`，最多取前 4 个家族，每格显示家族名和 `weekHonor` 对应的「荣誉值」。
-- 卡片容器使用系统原生 `GroupBox`、`Button`、`Divider`、`LazyVGrid`、`Text` 和 SF Symbols；由于 iOS 27 的 `GroupBox` 默认不绘制表面，外层叠加系统的 `secondarySystemGroupedBackground` 圆角表面。没有成员头像、成员名字和四项指标。
+- 卡片容器使用系统原生 `GroupBox`、`Button`、`Divider`、`LazyVGrid`、`Text` 和 SF Symbols；由于 iOS 27 的 `GroupBox` 默认表面色与页面分组底色相同，自定义 `GroupBoxStyle` 只把它换成首页其它卡片同款的系统 `secondarySystemGroupedBackground` 圆角表面、16pt 内边距和 20pt 连续圆角。没有成员头像、成员名字和四项指标。
 - 左侧勋章图片是乐迷皮肤入口：`ProfilePage` 把 `MemberEntries.skins(metrics)` 交给 `onTapMedal`；没有皮肤目的地时图片不包成按钮。
 - 右侧家族格调用 `onTapFamily`，仍进入 `FamilyDetailView`。
 - 旧的 `ProfileTicketCard`（头像咬口、姓名、四项指标、票据轮廓）仍保留给成员详情页使用；用户要求本次只改首页，成员详情页不改。

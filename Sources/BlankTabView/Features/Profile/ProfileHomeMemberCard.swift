@@ -48,11 +48,7 @@ struct ProfileHomeMemberCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // GroupBox 在 iOS 27 默认不绘制表面色；沿用首页其它卡片的系统分组表面与圆角。
-        .background(
-            Color(uiColor: .secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
+        .groupBoxStyle(ProfileHomeCardGroupBoxStyle())
     }
 
     private var medalColumn: some View {
@@ -143,6 +139,20 @@ struct ProfileHomeMemberCard: View {
         .disabled(onTapFamily == nil)
         .accessibilityLabel("\(name)，本周荣誉值 \(weeklyHonor)")
         .accessibilityHint("查看家族详情")
+    }
+}
+
+/// iOS 27 的 `GroupBox` 默认表面色与页面分组底色相同，看起来没有卡片；
+/// 这里只替换为与首页其它卡片一致的系统分组表面、圆角和内边距。
+private struct ProfileHomeCardGroupBoxStyle: GroupBoxStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
+            }
     }
 }
 
