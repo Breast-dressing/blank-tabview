@@ -48,6 +48,11 @@ struct ProfileHomeMemberCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // GroupBox 在 iOS 27 默认不绘制表面色；沿用首页其它卡片的系统分组表面与圆角。
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
     }
 
     private var medalColumn: some View {
