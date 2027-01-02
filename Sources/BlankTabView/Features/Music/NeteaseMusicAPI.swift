@@ -29,31 +29,31 @@ enum NeteaseMusicAPI {
     // MARK: - 对外方法
 
     static func recommendedPlaylists(limit: Int = 12) async throws -> [MusicPlaylist] {
-        try await NeoMusicOnlineService.recommendedPlaylists(limit: limit)
+        try await OnlineMusicService.recommendedPlaylists(limit: limit)
     }
 
     static func newSongs(limit: Int = 8) async throws -> [MusicTrack] {
-        try await NeoMusicOnlineService.newSongs(limit: limit)
+        try await OnlineMusicService.newSongs(limit: limit)
     }
 
     static func searchSongs(query: String, limit: Int = 30) async throws -> [MusicTrack] {
-        try await NeoMusicOnlineService.searchSongs(query: query, limit: limit)
+        try await OnlineMusicService.searchSongs(query: query, limit: limit)
     }
 
     static func searchPlaylists(query: String, limit: Int = 20) async throws -> [MusicPlaylist] {
-        try await NeoMusicOnlineService.searchPlaylists(query: query, limit: limit)
+        try await OnlineMusicService.searchPlaylists(query: query, limit: limit)
     }
 
     static func playlistDetail(id: Int64) async throws -> MusicPlaylist {
-        try await NeoMusicOnlineService.playlistDetail(id: id)
+        try await OnlineMusicService.playlistDetail(id: id)
     }
 
     static func lyrics(songID: Int64) async throws -> MusicLyrics {
-        try await NeoMusicOnlineService.lyrics(songID: songID)
+        try await OnlineMusicService.lyrics(songID: songID)
     }
 
     static func streamURL(songID: Int64) async throws -> URL {
-        try await NeoMusicOnlineService.streamURL(songID: songID)
+        try await OnlineMusicService.streamURL(songID: songID)
     }
 
     // MARK: - 网络

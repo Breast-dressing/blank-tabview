@@ -42,10 +42,7 @@ final class MusicPlayerStore: ObservableObject {
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var statusObservation: NSKeyValueObservation?
-    private var demoTask: Task<Void, Never>?
     private var loadGeneration = 0
-    private var isSimulated = false
-    private let isDemo = MusicDemoData.isEnabled
 
     private init() {
         player.volume = Float(volume)
@@ -56,7 +53,7 @@ final class MusicPlayerStore: ObservableObject {
             queue: .main
         ) { [weak self] time in
             Task { @MainActor in
-                guard let self, !self.isSimulated, self.isPlaying else { return }
+                guard let self, self.isPlaying else { return }
                 let seconds = time.seconds
                 guard seconds.isFinite else { return }
                 self.currentTime = max(0, min(seconds, self.duration > 0 ? self.duration : seconds))
@@ -75,7 +72,7 @@ final class MusicPlayerStore: ObservableObject {
 
     // MARK: - 播放控制
 
-    /// 仅选中曲目，不开始播放（演示截图与迷你播放器初始态使用）。
+    /// 仅选中曲目，不开始播放（迷你播放器初始态使用）。
     func select(_ track: MusicTrack, in queue: [MusicTrack]? = nil) {
         let nextQueue = queue?.isEmpty == false ? queue! : [track]
         self.queue = nextQueue
@@ -94,9 +91,7 @@ final class MusicPlayerStore: ObservableObject {
         let nextQueue = queue?.isEmpty == false ? queue! : (self.queue.contains { $0.id == track.id } ? self.queue : [track])
         if currentTrack?.id == track.id,
            self.queue.map(\.id) == nextQueue.map(\.id) {
-            if isSimulated {
-                togglePlayback()
-            } else if currentTime >= max(duration - 0.5, 0) {
+            if currentTime >= max(duration - 0.5, 0) {
                 seek(to: 0)
                 startCurrent(at: 0)
             } else {
@@ -125,14 +120,6 @@ final class MusicPlayerStore: ObservableObject {
 
     func togglePlayback() {
         guard let track = currentTrack else { return }
-        if isSimulated {
-            if !isPlaying, currentTime >= max(duration - 0.5, 0) {
-                currentTime = 0
-            }
-            isPlaying.toggle()
-            if isPlaying { startDemoTicker() } else { demoTask?.cancel() }
-            return
-        }
         if player.currentItem != nil {
             if isPlaying {
                 player.pause()
@@ -213,7 +200,6 @@ final class MusicPlayerStore: ObservableObject {
         let clamped = min(max(fraction, 0), 1)
         let seconds = clamped * duration
         currentTime = seconds
-        if isSimulated { return }
         if player.currentItem != nil {
             player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
         }
@@ -223,7 +209,6 @@ final class MusicPlayerStore: ObservableObject {
         guard duration > 0 else { return }
         let target = min(max(currentTime + seconds, 0), duration)
         currentTime = target
-        if isSimulated { return }
         if player.currentItem != nil {
             player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
         }
@@ -267,12 +252,8 @@ final class MusicPlayerStore: ObservableObject {
         if let item = track.localItem, let asset = MediaPlayback.asset(for: item) {
             startAVPlayer(asset: asset, autoplay: autoplay, seek: currentTime, generation: generation)
         } else if track.isLocal {
-            if isDemo {
-                startSimulated(track, autoplay: autoplay, seek: currentTime)
-            } else {
-                isLoading = false
-                errorMessage = MusicPlaybackError.noSource.localizedDescription
-            }
+            isLoading = false
+            errorMessage = MusicPlaybackError.noSource.localizedDescription
         } else if track.isOnline {
             Task { [weak self] in
                 await self?.loadOnline(track: track, generation: generation, autoplay: autoplay, seek: currentTime)
@@ -315,7 +296,6 @@ final class MusicPlayerStore: ObservableObject {
         let item = AVPlayerItem(asset: asset)
         player.replaceCurrentItem(with: item)
         isLoading = false
-        isSimulated = false
         observe(item: item)
         if autoplay {
             activateAudioSession()
@@ -329,22 +309,10 @@ final class MusicPlayerStore: ObservableObject {
             let loaded = try? await asset.load(.duration)
             guard let seconds = loaded?.seconds, seconds.isFinite, seconds > 0 else { return }
             await MainActor.run {
-                guard let self, generation == self.loadGeneration,
-                      let current = self.currentTrack, !self.isSimulated else { return }
+                guard let self, generation == self.loadGeneration else { return }
                 self.duration = max(self.duration, seconds)
-                _ = current
             }
         }
-    }
-
-    private func startSimulated(_ track: MusicTrack, autoplay: Bool, seek: Double) {
-        isSimulated = true
-        isLoading = false
-        duration = max(track.duration, 1)
-        currentTime = min(max(seek, 0), duration)
-        qualityLabel = track.qualityLabel ?? "高品质"
-        isPlaying = autoplay
-        if autoplay { startDemoTicker() }
     }
 
     private func observe(item: AVPlayerItem) {
@@ -363,29 +331,21 @@ final class MusicPlayerStore: ObservableObject {
     }
 
     private func handlePlaybackFailure(_ detail: String?) {
-        guard !isSimulated else { return }
         isPlaying = false
         isLoading = false
         errorMessage = detail ?? MusicPlaybackError.noSource.localizedDescription
     }
 
     private func handleTrackEnd() {
-        guard let track = currentTrack else { return }
+        guard currentTrack != nil else { return }
         if repeatMode == .one {
-            if isSimulated {
-                currentTime = 0
-                isPlaying = true
-                startDemoTicker()
-            } else {
-                player.seek(to: .zero)
-                player.play()
-                isPlaying = true
-                currentTime = 0
-            }
+            player.seek(to: .zero)
+            player.play()
+            isPlaying = true
+            currentTime = 0
             return
         }
         advance(automatic: true)
-        _ = track
     }
 
     private func advance(automatic: Bool) {
@@ -415,33 +375,9 @@ final class MusicPlayerStore: ObservableObject {
     }
 
     private func stopAtEnd() {
-        demoTask?.cancel()
         isPlaying = false
         currentTime = duration
         player.pause()
-    }
-
-    // MARK: - 演示播放
-
-    private func startDemoTicker() {
-        demoTask?.cancel()
-        demoTask = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 400_000_000)
-                guard let self, self.isSimulated, self.isPlaying else { return }
-                self.demoTick(by: 0.4)
-            }
-        }
-    }
-
-    private func demoTick(by interval: Double) {
-        guard isSimulated, isPlaying else { return }
-        let next = currentTime + interval
-        if next >= duration {
-            handleTrackEnd()
-        } else {
-            currentTime = next
-        }
     }
 
     // MARK: - 队列与音源
@@ -457,17 +393,12 @@ final class MusicPlayerStore: ObservableObject {
 
     private func tearDownPlayback() {
         loadGeneration += 1
-        demoTask?.cancel()
-        demoTask = nil
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
             self.endObserver = nil
         }
         statusObservation?.invalidate()
         statusObservation = nil
-        if isSimulated {
-            isSimulated = false
-        }
         player.pause()
         player.replaceCurrentItem(with: nil)
     }

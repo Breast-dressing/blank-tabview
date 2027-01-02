@@ -1,7 +1,7 @@
 # 项目页面与代码说明（BlankTabView）
 
-- 对应源码：`feat/media-library` 分支（2026-12-31）
-- 平台：iOS 27.0+，Swift 5，SwiftUI，XcodeGen；第三方音乐界面依赖 FrontAM 0.4.4（`project.yml` 精确锁定）
+- 对应源码：`feat/media-library` 分支（2027-01-02）
+- 平台：iOS 27.0+，Swift 5，SwiftUI，XcodeGen；音乐界面由仓库内 `Vendor/MusicUI` 本地 Swift Package 提供
 - 配套规范：[界面设计规范（新增功能）](DesignSpec.md)
 
 本文说明**当前代码实际实现了什么、每个页面及子页面在哪里、数据从哪里来**。它是现状说明，不是改造要求。设计规范里的新规则从后续新增功能开始执行；本说明不要求按新规范回头改造现有页面。
@@ -12,13 +12,13 @@
 
 ## 1. 项目一览
 
-这是一个四标签的 SwiftUI 应用，显示名为「点点」。代码共 108 个 Swift 文件、约 1.94 万行（其中首页业务与媒体库占主要部分），另有 8 个单元测试文件、67 个测试。
+这是一个四标签的 SwiftUI 应用，显示名为「点点」。应用源码共 106 个 Swift 文件、约 1.83 万行（其中首页业务与媒体库占主要部分），另有 `Vendor/MusicUI` 本地音乐界面库、8 个单元测试文件、67 个测试。
 
 | 标签 | 入口 | 主要功能 |
 | --- | --- | --- |
 | 首页 | `Sources/BlankTabView/Pages/ProfilePage.swift` | 原生成员卡（艺人勋章 + 最多四个家族 + 家族成员头像）、票夹 / 卡册横向收藏架、近 7 天荣誉、乐迷值、荣誉记录；勋章图片进乐迷皮肤，家族格进家族详情 |
 | 影视 | `Sources/BlankTabView/Features/Media/VideoLibraryView.swift` | 继续观看、全部视频、按来源筛选、搜索；影视详情与 AVPlayer 播放；媒体源管理 |
-| 音乐 | `Sources/BlankTabView/Features/Music/MusicLibraryView.swift` | FrontAM 原版主页 / 资料库 / 歌单 / 播放器界面；本地与在线免费音乐；搜索、歌词 |
+| 音乐 | `Sources/BlankTabView/Features/Music/MusicLibraryView.swift` | MusicUI 主页 / 资料库 / 歌单 / 播放器界面；本地与在线免费音乐；搜索、歌词 |
 | 图片 | `Sources/BlankTabView/Features/Media/PhotoLibraryView.swift` | 按月分组的图片网格、全屏图片查看、媒体源管理 |
 
 目录分工：
@@ -30,10 +30,10 @@
 | `Sources/BlankTabView/Features/Profile/` | 首页状态机、原生成员卡、图表 / 记录、设置、路由 |
 | `Sources/BlankTabView/Features/Detail/` | 首页业务的所有详情页、详情弹窗、家族 / 成员 / 榜单 / 勋章 / 皮肤模型 |
 | `Sources/BlankTabView/Features/Media/` | 影视、图片、媒体源管理，以及共用媒体视图 |
-| `Sources/BlankTabView/Features/Music/` | 音乐页、播放器、资料库、歌词、FrontAM 适配层；`NeoMusicOnline/` 是在线客户端 |
+| `Sources/BlankTabView/Features/Music/` | 音乐页、播放器、资料库、歌词、MusicUI 适配层；`OnlineMusic/` 是在线客户端 |
+| `Vendor/MusicUI/` | 本地音乐界面库（主页 / 资料库 / 播放器 / 弹窗 / 导航）与第三方许可文件 |
 | `Sources/BlankTabView/Data/` | 首页业务的数据模型、持久化、QQ 接口、勋章 / 荣誉 / 成员仓库；媒体库的全部数据层 |
 | `Sources/BlankTabView/Components/` | 页面骨架、票据卡、图表、详情页和弹窗的共享组件、远程图片加载 |
-| `Sources/BlankTabView/Resources/DemoMedia.xcassets/` | CI 演示图片资源 |
 | `Tests/BlankTabViewTests/` | 单元测试 |
 
 ---
@@ -46,14 +46,14 @@
 | --- | --- |
 | `App/BlankTabViewApp.swift` | `@main` 应用入口，只挂载 `RootTabView()` |
 | `App/AppTab.swift` | 四个标签的枚举、标题、SF Symbol、raw value；`-startTab` 启动参数 |
-| `App/RootTabView.swift` | 四标签 `TabView`、音乐播放器弹窗、音乐导航状态、演示截图入口、App 启动任务 |
+| `App/RootTabView.swift` | 四标签 `TabView`、音乐播放器弹窗、音乐导航状态、App 启动任务 |
 
 ### 2.2 根层状态
 
 `RootTabView` 持有：
 
 - `selection`：当前标签，默认 `.profile`（首页），可通过 `-startTab profile|video|music|photos` 指定。
-- `playerModel`：`FrontAMMusicPlayerHostModel`，包含 FrontAM 的 `PlayerState`、`PlayerServices` 和本应用播放适配器。
+- `playerModel`：`MusicPlayerHostModel`，包含 MusicUI 的 `PlayerState`、`PlayerServices` 和本应用播放适配器。
 - `showNowPlaying`、`nowPlayingPage`、`nowPlayingPageRequest`：控制原版全屏播放器的打开与初始页。
 - `musicNavigation`：`MusicLibraryNavigationState`，包含音乐页的 `segment`、`path`、`showSearch`。
 
@@ -68,20 +68,17 @@
 3. 音乐 → `MusicLibraryView()`
 4. 图片 → `PhotoLibraryView()`
 
-### 2.4 FrontAM 播放器与全屏播放
+### 2.4 MusicUI 播放器与全屏播放
 
-- 原版 `FrontAMPlayerPopup` 挂在 `RootTabView`，不在音乐页内部。它只通过 `FrontAMMusicPlayerPopupModifier` 打包。
+- 原版 `MusicUIPlayerPopup` 挂在 `RootTabView`，不在音乐页内部。它只通过 `MusicPlayerPopupModifier` 打包。
 - 仅当 `playerModel.playerState.presentedTrack != nil` 时才挂载弹窗；没有当前歌曲时不显示「未在播放」占位条，暂停时仍显示。
-- 弹窗向上展开进入 `FrontAMMusicNowPlayingHostView`，内部是原版 `FullScreenPlayerView`，显示封面页、歌词页和播放队列页。
+- 弹窗向上展开进入 `MusicNowPlayingHostView`，内部是原版 `FullScreenPlayerView`，显示封面页、歌词页和播放队列页。
 - `RootTabView` 向四个标签注入 `PlayerState`、`PlayerActions`、`musicNavigation`、`songPlaybackIndicatorsActive` 等环境。
-- `FrontAMMusicAddToPlaylistPresenter` 在根层提供「加入歌单」原生 sheet；`MusicPlaybackErrorAlert` 在根层监听播放错误。
+- `MusicAddToPlaylistPresenter` 在根层提供「加入歌单」原生 sheet；`MusicPlaybackErrorAlert` 在根层监听播放错误。
 
 ### 2.5 启动任务
 
-`RootTabView.task` 做两件事：
-
-1. 准备音乐演示状态（演示标签指定歌曲、打开播放器、指定歌词页）。
-2. `await MediaHub.shared.start()`：加载媒体连接与扫描索引，并在后台触发 30 分钟过期检查。
+`RootTabView.task` 调用 `await MediaHub.shared.start()`：加载媒体连接与扫描索引，并在后台触发 30 分钟过期检查。
 
 媒体页自身也会调用 `hub.start()`；`MediaHub` 用 `started` 标记保证只初始化一次。
 
@@ -115,7 +112,6 @@
 6. 用 `FamilyRepository.familyOfMember` 找到选中成员当前家族，再异步 `loadMembers(family)`；结果写入 `familyMembers`，首页成员卡只取前 3 个。
 7. 接口失败时仍展示成员缓存信息，并单独显示错误。
 8. 设置页关闭后强制重新加载。
-9. 启动参数 `-demoProfile` 时使用内置演示数据（含家族成员头像），不走网络。
 
 `ProfileHomeMemberCard`（`Features/Profile/ProfileHomeMemberCard.swift`）：
 
@@ -149,7 +145,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | `Pages/ProfilePage.swift` | 首页视图、NavigationStack、设置 sheet、路由分发 |
-| `Features/Profile/ProfileViewModel.swift` | 首页状态机与演示数据 |
+| `Features/Profile/ProfileViewModel.swift` | 首页状态机 |
 | `Features/Profile/ProfileHomeMemberCard.swift` | 首页原生成员卡与数据映射 |
 | `Features/Profile/ProfileCollectibleShelf.swift` | 首页票夹 / 卡册目录筛选、横向收藏架与全屏查看入口 |
 | `Features/Profile/ProfileTicketCard.swift` | 成员详情页仍在使用的旧票据卡 |
@@ -214,7 +210,7 @@
 - 工具栏数据源菜单支持：
   - 全部媒体源；
   - 按每个已连接媒体源筛选；
-  - 触发「扫描全部媒体源」（演示模式不显示）；
+  - 触发「扫描全部媒体源」；
   - 打开「媒体源管理」。
 - 搜索按钮打开一个原生 sheet，内部是私有 `VideoSearchView`：
   - 用 `.searchable` 搜索片名、文件名、年份、剧名、类型；
@@ -226,7 +222,6 @@
   - 「全部视频」：按媒体源筛选后的全部视频行；每行是原生 `Button` + 卡片内容；
   - 元数据匹配中时显示 `ProgressView` 与 `hub.metadataStatus`；
   - 没有视频时用 `MediaEmptyState`。
-- 演示参数 `-demoVideoDetail` 会在演示模式下自动选中第一条视频进入详情。
 
 相关文件：
 
@@ -247,7 +242,7 @@
   - 用 `MediaPlayback.asset(for:)` 生成 `AVURLAsset`；
   - 从 `MediaWatchProgressStore` 读取上次位置，超过 5 秒则 seek；
   - 打开 `VideoPlayerScreen` 并立即播放；
-  - 没有可播放资源时显示演示提示。
+  - 没有可播放资源时显示无法播放提示。
 - `VideoPlayerScreen` 使用系统 `VideoPlayer`（AVKit），黑底，右上角原生关闭按钮；每 5 秒和关闭时写回观看进度；关闭时暂停。
 - 媒体源按钮打开同一个 `MediaSourcesView` sheet。
 
@@ -263,7 +258,6 @@
 | `Data/MediaLibraryStore.swift` | 媒体库索引、观看进度写成 JSON；媒体图片磁盘 / 内存缓存；本地音频封面保存 |
 | `Data/MediaPlayback.swift` | 生成本地 / WebDAV 的播放资源；另有一个当前未被调用的 `MediaPlaybackController` |
 | `Data/MediaAudioMetadata.swift` | 读取**本地文件**音频标签与内嵌封面 |
-| `Data/MediaDemo.swift` | CI 截图用的连接、视频 / 音频 / 图片、观看进度演示数据 |
 
 实际行为说明：
 
@@ -277,7 +271,7 @@
 
 ## 5. 音乐页
 
-音乐页的界面由 FrontAM 原版组件构成，项目中的 Swift 文件主要做数据、导航和播放状态适配。
+音乐页的界面由仓库内 `Vendor/MusicUI` 本地包提供，项目中的 Swift 文件主要做数据、导航和播放状态适配。
 
 ### 5.1 页面结构
 
@@ -288,44 +282,43 @@
   - `path`：`[MusicDestination]`；
   - `showSearch`：是否打开搜索 sheet。
 - 页面顶部是原生分段 `Picker`（主页 / 资料库）。
-- 主页：FrontAM `HomeFeedView(model: home.model)`。
-- 资料库：FrontAM `LibraryHomeView`，传入本应用的置顶项、最近添加、歌单桥接和操作闭包。
-- 工具栏右侧通过 `frontAMPageToolbarAccessory` 注入搜索按钮，打开 `MusicSearchView`。
+- 主页：MusicUI `HomeFeedView(model: home.model)`。
+- 资料库：MusicUI `LibraryHomeView`，传入本应用的置顶项、最近添加、歌单桥接和操作闭包。
+- 工具栏右侧通过 `musicUIPageToolbarAccessory` 注入搜索按钮，打开 `MusicSearchView`。
 - 页面背景是 `systemBackground`（存量实现，本次不改）。
 
 ### 5.2 数据与页面适配
 
 | 文件 | 作用 |
 | --- | --- |
-| `FrontAMMusicHomeController.swift` | 把在线推荐（公开歌单、新歌）构造成 FrontAM `HomeContentModel`；处理快速动作、内容架、刷新、播放路由；`MusicDiscoveryModel` 也在此文件 |
-| `FrontAMMusicLibraryHomeController.swift` | 把 `MusicLibraryStore` 的喜爱 / 用户歌单和 `MusicLocalCatalog` 的本地专辑适配成 FrontAM 资料库；会话内置顶排序；分类行数据 |
-| `FrontAMMusicPlaylistHost.swift` | `FrontAMMusicPlaylistBridge` 实现 FrontAMPlaylistSource；`FrontAMMusicPlaylistHostView` 承载原版 `PlaylistDetailView`；支持歌单加载、播放、收藏、编辑、删除、置顶等原版动作 |
-| `FrontAMMusicRouteHost.swift` | 资料库分类路由：歌单列表、专辑、歌曲、歌手列表、已下载 |
-| `FrontAMMusicHost.swift` | 播放适配层和根层播放器：`FrontAMMusicPlayback`、收藏桥、加入歌单中心、`FrontAMMusicPlayerHostModel`、全屏播放器宿主、原版弹窗 modifier |
+| `MusicHomeController.swift` | 把在线推荐（公开歌单、新歌）构造成 MusicUI `HomeContentModel`；处理快速动作、内容架、刷新、播放路由；`MusicDiscoveryModel` 也在此文件 |
+| `MusicLibraryHomeController.swift` | 把 `MusicLibraryStore` 的喜爱 / 用户歌单和 `MusicLocalCatalog` 的本地专辑适配成 MusicUI 资料库；会话内置顶排序；分类行数据 |
+| `MusicPlaylistHost.swift` | `MusicPlaylistBridge` 实现 MusicUIPlaylistSource；`MusicPlaylistHostView` 承载原版 `PlaylistDetailView`；支持歌单加载、播放、收藏、编辑、删除、置顶等原版动作 |
+| `MusicRouteHost.swift` | 资料库分类路由：歌单列表、专辑、歌曲、歌手列表、已下载 |
+| `MusicHost.swift` | 播放适配层和根层播放器：`MusicPlaybackAdapter`、收藏桥、加入歌单中心、`MusicPlayerHostModel`、全屏播放器宿主、原版弹窗 modifier |
 | `MusicLocalCatalog.swift` | 把 `MediaHub.audios` 转成 `MusicTrack.local`；按专辑标题分组成本地专辑 |
-| `MusicPlayerStore.swift` | 真实播放引擎：`AVPlayer`、队列、下一首 / 上一首、随机 / 循环、进度、音量、在线取流；演示模式用计时模拟 |
+| `MusicPlayerStore.swift` | 真实播放引擎：`AVPlayer`、队列、下一首 / 上一首、随机 / 循环、进度、音量、在线取流 |
 | `MusicModels.swift` | `MusicTrack`、`MusicPlaylist`、`MusicPlaybackError` 等模型 |
 | `MusicLibraryStore.swift` | 喜爱歌曲与用户歌单的持久化；保存在 `Application Support/Music/` |
-| `MusicLyrics.swift` | LRC 解析、翻译合并；`MusicLyricsService` 按演示 / 在线 / 本地同名 `.lrc` 取歌词 |
+| `MusicLyrics.swift` | LRC 解析、翻译合并；`MusicLyricsService` 按在线 / 本地同名 `.lrc` 取歌词 |
 | `MusicComponents.swift` | 本应用自用的歌曲行、封面、错误提示；其中部分旧组件已无引用（见第 13 节） |
-| `MusicSearchView.swift` | 独立搜索 sheet：歌曲 / 歌单范围、350ms 防抖、演示搜索、在线搜索、打开歌单 |
-| `MusicDemoData.swift` | 演示歌曲、歌单、歌词 |
+| `MusicSearchView.swift` | 独立搜索 sheet：歌曲 / 歌单范围、350ms 防抖、在线搜索、打开歌单 |
 
 ### 5.3 页面与路由
 
 | 页面 / 视图 | 承载方式 | 说明 |
 | --- | --- | --- |
-| 音乐主页 | FrontAM `HomeFeedView` | 由 `FrontAMMusicHomeController` 提供数据；快速动作：每日推荐 / 心动模式 / 热歌 / 漫游；推荐歌单、新歌速递；下拉刷新和错误重试由 FrontAM 提供 |
-| 资料库 | FrontAM `LibraryHomeView` | 由 `FrontAMMusicLibraryHomeController` 提供数据；喜爱、自建歌单、本地专辑；置顶、最近添加、分类行 |
-| 歌单详情 | `FrontAMMusicPlaylistHostView` → 原版 `PlaylistDetailView` | 支持喜爱 / 自建 / 本地专辑 / 在线歌单；在线歌单进入时通过 `NeteaseMusicAPI.playlistDetail` 补全曲目；用户歌单可切换收藏、编辑、删除等原版菜单 |
-| 歌单分类 | FrontAM `PlaylistsListView` | 在 `FrontAMMusicRouteHostView` 中由新建的 `FrontAMMusicPlaylistBridge` 提供数据 |
-| 专辑分类 | FrontAM `AlbumsGridView` | 只展示本地专辑 |
-| 歌曲分类 | FrontAM `SongsListView` | 展示喜爱 + 用户歌单 + 本地专辑中汇总的歌曲 |
-| 歌手分类 | FrontAM `ArtistsListView` | 传入空数组，当前没有歌手数据 |
+| 音乐主页 | MusicUI `HomeFeedView` | 由 `MusicHomeController` 提供数据；快速动作：每日推荐 / 心动模式 / 热歌 / 漫游；推荐歌单、新歌速递；下拉刷新和错误重试由 MusicUI 提供 |
+| 资料库 | MusicUI `LibraryHomeView` | 由 `MusicLibraryHomeController` 提供数据；喜爱、自建歌单、本地专辑；置顶、最近添加、分类行 |
+| 歌单详情 | `MusicPlaylistHostView` → 原版 `PlaylistDetailView` | 支持喜爱 / 自建 / 本地专辑 / 在线歌单；在线歌单进入时通过 `NeteaseMusicAPI.playlistDetail` 补全曲目；用户歌单可切换收藏、编辑、删除等原版菜单 |
+| 歌单分类 | MusicUI `PlaylistsListView` | 在 `MusicRouteHostView` 中由新建的 `MusicPlaylistBridge` 提供数据 |
+| 专辑分类 | MusicUI `AlbumsGridView` | 只展示本地专辑 |
+| 歌曲分类 | MusicUI `SongsListView` | 展示喜爱 + 用户歌单 + 本地专辑中汇总的歌曲 |
+| 歌手分类 | MusicUI `ArtistsListView` | 传入空数组，当前没有歌手数据 |
 | 已下载 | 空状态 | 显示「暂无已下载」 |
-| 搜索 | 本应用 `MusicSearchView` | 网络搜索在线歌曲 / 歌单；演示模式下搜索 `MusicDemoData` |
-| 迷你播放器 / 全屏播放器 | 根层 FrontAM 原版 | 只有存在当前歌曲时显示弹窗；全屏播放器含封面、歌词、队列页面 |
-| 加入歌单弹窗 | 根层 `FrontAMAddToPlaylistSheet` | 从歌曲菜单加入已有用户歌单，或新建歌单后加入 |
+| 搜索 | 本应用 `MusicSearchView` | 网络搜索在线歌曲 / 歌单 |
+| 迷你播放器 / 全屏播放器 | 根层 MusicUI 原版 | 只有存在当前歌曲时显示弹窗；全屏播放器含封面、歌词、队列页面 |
+| 加入歌单弹窗 | 根层 `MusicAddToPlaylistSheet` | 从歌曲菜单加入已有用户歌单，或新建歌单后加入 |
 
 ### 5.4 播放路径
 
@@ -333,23 +326,22 @@
 
 - 本地 / WebDAV 曲目：`MusicTrack.local` 包装 `MediaItem` → `MediaPlayback.asset(for:)` → 同步创建 `AVURLAsset` → `AVPlayer`。WebDAV 资源由 `MediaCredentialStore` 加 Basic Auth。
 - 在线曲目：`NeteaseMusicAPI.streamURL(songID:)` → 得到的 URL 创建 `AVURLAsset`；VIP / 受限曲目可能没有可用地址并回落到错误提示。
-- 演示曲目：`MusicDemoData.isEnabled` 时使用计时器模拟播放进度。
-- `FrontAMMusicPlayerHostModel` 用 `MusicPlayerStore` 的队列和状态适配 `PlayerState` / `PlayerPlaybackSource`；播放控制、进度和队列等状态在根层共享。
-- 完整播放器、歌词逐行高亮与滚动、队列页由 FrontAM 原版视图渲染；本应用只提供歌词数据、封面加载、收藏 / 歌单动作和播放源。
+- `MusicPlayerHostModel` 用 `MusicPlayerStore` 的队列和状态适配 `PlayerState` / `PlayerPlaybackSource`；播放控制、进度和队列等状态在根层共享。
+- 完整播放器、歌词逐行高亮与滚动、队列页由 MusicUI 视图渲染；本应用只提供歌词数据、封面加载、收藏 / 歌单动作和播放源。
 
 ### 5.5 歌词
 
 - 解析：`MusicLyricsParser` 支持一行多时间戳、`[offset:ms]`、网易云翻译合并。
-- 来源：演示模式直接取 `MusicDemoData`；在线曲目取 `NeteaseMusicAPI.lyrics(songID:)`；本地曲目优先找音频同目录同名 `.lrc`；WebDAV 曲目既没有 `localPath` 也不是在线曲目，因此歌词为空。
-- 展示：FrontAM 原版全屏播放器的歌词页。`-demoLyrics` 会直接打开歌词页。
+- 来源：在线曲目取 `NeteaseMusicAPI.lyrics(songID:)`；本地曲目优先找音频同目录同名 `.lrc`；WebDAV 曲目既没有 `localPath` 也不是在线曲目，因此歌词为空。
+- 展示：MusicUI 全屏播放器的歌词页。
 
 ### 5.6 在线音乐范围与限制
 
 - 在线数据通过公开只读接口获取，不包含网易云账号登录、账号歌单写入、收藏写入、云歌单与下载。
-- `Features/Music/NeoMusicOnline/` 中适配 NeoMusic 的传输和客户端：
-  - `NeoMusicOnlineService.swift` 是公开接口门面；
+- `Features/Music/OnlineMusic/` 中的在线传输和客户端：
+  - `OnlineMusicService.swift` 是公开接口门面；
   - `NeteaseAccountClient.swift`、`NeteaseMusicClient.swift`、`NeteaseSearchClient.swift` 是传输 / 客户端；
-  - `NeteaseMusicModels.swift`、`NeteaseProfile.swift`、`NeteaseSongPayload.swift`、`NeteaseArtistSupport.swift`、`NeoMusicOnlineSupport.swift` 是模型 / 解码 / 支撑代码；
+  - `NeteaseMusicModels.swift`、`NeteaseProfile.swift`、`NeteaseSongPayload.swift`、`NeteaseArtistSupport.swift`、`OnlineMusicSupport.swift` 是模型 / 解码 / 支撑代码；
   - `NeteaseAccountClient` 保留通用请求能力，但调用路径传 `nil` 凭证，不接账号登录。
 - `NeteaseMusicAPI.swift` 是本应用对外门面，负责公开推荐、新歌、搜索、歌单详情、歌词与播放地址。
 - 账号、歌单写入、下载、OpenArtist / OpenAlbum 等动作目前没有实现；播放器内的 `openAlbum` / `openArtist` 为空闭包。
@@ -382,7 +374,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `Data/MediaImageSource.swift` | 图片来源：演示资源、本地路径、带连接 ID 的远程 URL；`MediaItem.primaryImageSource` / `backdropImageSource` |
+| `Data/MediaImageSource.swift` | 图片来源：内置资源、本地路径、带连接 ID 的远程 URL；`MediaItem.primaryImageSource` / `backdropImageSource` |
 | `Data/MediaLibraryStore.swift` | 远程图片缓存：内存 NSCache + Caches 磁盘；WebDAV 图片请求带 Basic Auth |
 | `Features/Media/MediaComponents.swift` | `MediaThumbnail`：异步加载 + 占位 SF Symbol |
 
@@ -397,7 +389,7 @@
 - 显示已连接媒体源；
 - 每个连接显示类型图标、名称、位置、各类型数量（视频 / 音乐 / 图片）、最后扫描时间与错误；
 - 左滑删除连接，同时清空该连接的扫描条目、凭据、文件夹访问权限；
-- 「扫描全部媒体源」调用 `MediaHub.scanAll(force: true)`；演示模式禁用；
+- 「扫描全部媒体源」调用 `MediaHub.scanAll(force: true)`；
 - 「添加网盘 / NAS」进入 `MediaConnectionEditor`；
 - 「支持范围」说明当前只支持：
   - WebDAV 直连：群晖、威联通、TrueNAS、Nextcloud、坚果云；
@@ -501,18 +493,18 @@
 
 ### 9.2 媒体数据
 
-见第 4.3 节：`MediaModels`、`MediaHub`、`MediaScanner`、`WebDAVClient`、`MediaCredentialStore`、`MediaMetadataService`、`MediaLibraryStore`、`MediaPlayback`、`MediaWatchProgress`、`MediaImageSource`、`MediaAudioMetadata`、`MediaDemo`。
+见第 4.3 节：`MediaModels`、`MediaHub`、`MediaScanner`、`WebDAVClient`、`MediaCredentialStore`、`MediaMetadataService`、`MediaLibraryStore`、`MediaPlayback`、`MediaWatchProgress`、`MediaImageSource`、`MediaAudioMetadata`。
 
 其中 `MediaHub` 是 `@MainActor ObservableObject`，页面通过 `@StateObject` 共享单例；媒体索引存 `library.json`，观看进度存 `watch-progress.json`，媒体图片存 `Caches/MediaImages`。
 
 ### 9.3 音乐数据与在线客户端
 
-音乐模型、播放器、资料库、歌词和演示数据位于 `Features/Music/`，见第 5 节。在线客户端位于 `Features/Music/NeoMusicOnline/`：
+音乐模型、播放器、资料库和歌词位于 `Features/Music/`，见第 5 节。在线客户端位于 `Features/Music/OnlineMusic/`：
 
 | 文件 | 职责 |
 | --- | --- |
-| `NeoMusicOnlineService.swift` | 无账号公开接口门面 |
-| `NeoMusicOnlineSupport.swift` | 宿主 shim（替代 NeoMusic 的 App 级基础类型） |
+| `OnlineMusicService.swift` | 无账号公开接口门面 |
+| `OnlineMusicSupport.swift` | 宿主 shim（保留原调用点所需的基础类型） |
 | `NeteaseAccountClient.swift` | EAPI / WEAPI 传输与公开请求能力；调用方不传账号凭证 |
 | `NeteaseMusicClient.swift` | 推荐、新歌、歌单详情、歌词、播放地址等客户端 |
 | `NeteaseSearchClient.swift` | 搜索歌曲 / 歌单 |
@@ -527,9 +519,7 @@
 
 `BlankTabViewApp` → `RootTabView`
 
-→ `.task` 准备演示播放器（如启用）
-
-→ `MediaHub.shared.start()` 读取媒体索引并后台扫描
+→ `.task` 调用 `MediaHub.shared.start()` 读取媒体索引并后台扫描
 
 → 四个标签各自页面按需加载（首页 `ProfileViewModel.load`；影视 / 图片访问 `MediaHub`；音乐同时启动首页推荐和媒体库）。
 
@@ -589,11 +579,11 @@
 
 → `MusicTrack.local` 走 `MediaPlayback.asset`；在线走 `NeteaseMusicAPI.streamURL`；
 
-→ `AVPlayer` 或演示计时器
+→ `AVPlayer`
 
-→ `FrontAMMusicPlayback` 同步给 `PlayerState`
+→ `MusicPlaybackAdapter` 同步给 `PlayerState`
 
-→ 根层 `FrontAMPlayerPopup` / `FullScreenPlayerView`；歌词由 `FrontAMMusicPlayerHostModel.loadLyrics` 经 `MusicLyricsService` 提供。
+→ 根层 `MusicUIPlayerPopup` / `FullScreenPlayerView`；歌词由 `MusicPlayerHostModel.loadLyrics` 经 `MusicLyricsService` 提供。
 
 ### 10.6 图片加载
 
@@ -623,44 +613,9 @@
 | 首页头像 / 图标临时图片缓存 | `RemoteImageLoader` 内存缓存（`NSCache`） |
 | WebDAV 用户名 / 密码 | 系统 Keychain（`MediaCredentialStore`） |
 
-### 11.2 演示启动参数
+### 11.2 演示约定
 
-演示参数只用于界面截图 / 离线核对，不访问真实网络。它们主要在两个位置处理：
-
-- `RootTabView.swift`：直接弹出某个首页详情页 / 编辑页 / 播放器；
-- `MediaDemo.swift` 的 `isEnabled`：启用内置媒体库演示数据（任何媒体演示参数都会启用）。
-
-页面内部的演示参数（如视频详情、音乐资料库、图片查看器）需要先进入对应标签才会生效；根层直接弹出的首页详情和媒体源页面不受当前标签影响。
-
-`-demoProfile` 现在也启用媒体演示库（`MediaDemo.isEnabled` 包含该参数），首页收藏架会显示 `首页/票夹` 和 `首页/卡册` 的演示图片。
-
-| 参数 | 效果 |
-| --- | --- |
-| `-startTab profile` / `video` / `music` / `photos` | 指定首个标签；不带则首页 |
-| `-demoProfile` | 首页填充演示成员、四个家族、家族成员头像、票夹 / 卡册演示图片、艺人勋章图片、图表和荣誉记录 |
-| `-demoVideo` | 启用媒体演示库；配合 `-startTab video` 显示演示视频 |
-| `-demoVideoDetail` | 演示模式下自动进入第一条视频的详情 |
-| `-demoMusic` | 启用媒体演示库并显示音乐主页 |
-| `-demoMusicLibrary` | 音乐页切到「资料库」 |
-| `-demoNowPlaying` | 播放演示曲目并自动打开原版全屏播放器（封面页） |
-| `-demoLyrics` | 打开全屏播放器歌词页 |
-| `-demoMusicPlayer` | 当前与 `-demoNowPlaying` 同样打开全屏播放器 |
-| `-demoMusicPlaylist` | 自动进入第一个演示歌单 |
-| `-demoMusicSearch` | 自动打开音乐搜索 sheet |
-| `-demoPhotos` | 启用媒体演示库；配合 `-startTab photos` 显示演示图片 |
-| `-demoPhotoViewer` | 演示模式下自动打开第一张图片的全屏查看器 |
-| `-demoSources` | 直接全屏展示媒体源管理 |
-| `-demoAddSource` | 直接全屏展示添加媒体源表单 |
-| `-demoSkins` | 直接展示「乐迷皮肤」页 |
-| `-demoSeries` | 直接展示皮肤系列页 |
-| `-demoSkin` / `-demoSkinLocked` | 直接弹出已解锁 / 未解锁皮肤详情 |
-| `-demoMedals` | 直接展示「已获得奖章」页 |
-| `-demoFanMedal` | 直接展示乐迷勋章详情页 |
-| `-demoFamily` | 直接展示家族详情页 |
-| `-demoShare` | 配合 `-demoFamily` 直接展示家族分享卡片 |
-| `-demoRank` | 直接展示周榜详情页 |
-| `-demoMedalSheet` | 直接弹出三级勋章详情 sheet |
-| `-demoMedia` | 只启用媒体演示库的通用参数，不指定具体页面 |
+仓库不提交演示数据或演示素材。当前留下的启动参数只有 `-startTab profile|video|music|photos`，用于指定首个标签。需要演示内容时临时添加，演示结束后删除；演示内容必须完全虚构，不得使用真实人物相关内容。
 
 ### 11.3 测试覆盖
 
@@ -679,10 +634,10 @@
 
 ### 11.4 构建与 CI
 
-- `project.yml`：iOS 27.0、Swift 5、应用与测试 target；FrontAM 0.4.4 Swift Package。
+- `project.yml`：iOS 27.0、Swift 5、应用与测试 target；通过本地包 `MusicUI`（`path: Vendor/MusicUI`）依赖音乐界面库。
 - `.ios-ci.yml` 指向 Xcode 27.2 / iPhone 18 Pro (iOS 27.2) 模拟器；测试命令由 CI 执行。
 - 本地没有 Xcode；按仓库规则，代码改动通过 GitHub Actions 的 Build & Test 和 UI Screenshot 工作流验证。
-- UI 截图由 `.github/workflows/ui-screenshot.yml` 使用上述演示参数驱动。
+- UI 截图由 `.github/workflows/ui-screenshot.yml` 使用 `-startTab` 依次截取四个标签页，不使用演示数据。
 - 设计规范适用于后续新增功能；首页成员卡已按规范改用原生 `GroupBox`，首页其它部分和成员详情页保持存量实现。
 
 ---
@@ -692,7 +647,7 @@
 | 想找什么 | 文件 |
 | --- | --- |
 | 四标签顺序 / 标题 / 图标 | `App/AppTab.swift`，根挂载在 `App/RootTabView.swift` |
-| 音乐播放条 / 全屏播放器挂载位置 | `App/RootTabView.swift`，实现接口在 `Features/Music/FrontAMMusicHost.swift` |
+| 音乐播放条 / 全屏播放器挂载位置 | `App/RootTabView.swift`，实现接口在 `Features/Music/MusicHost.swift` |
 | 首页页面入口 | `Pages/ProfilePage.swift` |
 | 首页成员卡 | `Features/Profile/ProfileHomeMemberCard.swift` |
 | 首页票夹 / 卡册收藏架 | `Features/Profile/ProfileCollectibleShelf.swift` |
@@ -712,13 +667,12 @@
 | 媒体扫描与连接模型 | `Data/MediaScanner.swift`、`Data/MediaModels.swift`、`Data/MediaHub.swift` |
 | 音乐页宿主 | `Features/Music/MusicLibraryView.swift` |
 | 音乐播放引擎 | `Features/Music/MusicPlayerStore.swift` |
-| FrontAM 播放适配 / 全屏播放器 | `Features/Music/FrontAMMusicHost.swift` |
-| 在线音乐公开接口 | `Features/Music/NeteaseMusicAPI.swift` + `Features/Music/NeoMusicOnline/` |
+| MusicUI 播放适配 / 全屏播放器 | `Features/Music/MusicHost.swift` |
+| 在线音乐公开接口 | `Features/Music/NeteaseMusicAPI.swift` + `Features/Music/OnlineMusic/` |
 | 音乐资料库持久化 | `Features/Music/MusicLibraryStore.swift` |
 | 歌词解析 / 来源 | `Features/Music/MusicLyrics.swift` |
 | 首页业务 JSON / 接口 / 仓库 | `Data/AppServices.swift`、`Data/QqApi*.swift`、`Data/*Repository*.swift` |
 | 媒体图片加载 / 缓存 | `Data/MediaLibraryStore.swift`、`Data/MediaImageSource.swift` |
-| 演示入口 | `Data/MediaDemo.swift`、`App/RootTabView.swift`、各页面的 `-demo*` 分支 |
 
 ---
 
@@ -733,7 +687,7 @@
 5. **WebDAV 音频没有本地 `.lrc`**：歌词服务只为本机 `localPath` 查同目录 `.lrc`；WebDAV 音频只能使用在线歌词或空歌词。
 6. **音乐资料库当前不提供媒体源管理入口**：媒体源管理可从影视 / 图片进入；音乐页没有对应按钮。
 7. **无在线账号功能**：没有网易云登录、账号歌单写入、收藏写入、下载；歌手分类为空、已下载为空；播放器里的打开专辑 / 艺人动作为空实现。
-8. **无艺人与已下载内容**：`ArtistsListView(artists: [])` 与 `FrontAMMusicEmptyRouteView` 是当前占位状态。
+8. **无艺人与已下载内容**：`ArtistsListView(artists: [])` 与 `MusicEmptyRouteView` 是当前占位状态。
 9. **当前代码中无调用的旧组件**（保留但未删除）：
    - `Components/PageTitle.swift` 的 `PageTitle`；
    - `Components/ProfileKitCharts.swift` 的 `DailyBars`、`MeBadge`；
@@ -742,5 +696,5 @@
    - `Features/Music/MusicComponents.swift` 的 `MusicFeatureCard` / `MusicPlaylistCard`；
    - `Features/Media/MediaComponents.swift` 的 `MediaSourcesToolbarModifier` / `.mediaSourcesToolbar()`；
    - `Data/MediaPlayback.swift` 的 `MediaPlaybackController`。
-10. **历史视觉实现**：首页与详情页使用固定点数字号和自绘图表 / 形状；影视有自绘封面镜像、渐变进度条；图片查看器有自定义缩放 / chrome；音乐页大量使用 FrontAM 原版界面。这些页面本次不按新规范改造，见 `Docs/DesignSpec.md`。
+10. **历史视觉实现**：首页与详情页使用固定点数字号和自绘图表 / 形状；影视有自绘封面镜像、渐变进度条；图片查看器有自定义缩放 / chrome；音乐页大量使用 MusicUI 界面。这些页面本次不按新规范改造，见 `Docs/DesignSpec.md`。
 11. **README 中个别旧路径已在本说明对应的文档更新中修正**：实际源码路径以本说明和仓库文件为准（例如 `SkinSeriesView` 在 `SkinsView.swift`，`MediaFolderAccess` 在 `MediaScanner.swift`）。

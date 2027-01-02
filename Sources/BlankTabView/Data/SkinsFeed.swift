@@ -64,7 +64,6 @@ final class SkinsFeed: ObservableObject {
     @Published private(set) var isRefreshing = false
     @Published private(set) var errorText: String?
 
-    private let isDemo: Bool
     /// 非展示成员不落盘，本次会话取到过就不再重复整段拉取。
     private var didLoad = false
 
@@ -79,18 +78,9 @@ final class SkinsFeed: ObservableObject {
         // 非家族成员（榜单进入）本地没有成员记录，用上游带过来的成员信息兜住头像与名字。
         self.member = seedMember ?? AppServices.shared.member(memberId)
 
-        let demo = ProcessInfo.processInfo.arguments.contains("-demoSkins")
-            || ProcessInfo.processInfo.arguments.contains("-demoSeries")
-        self.isDemo = demo
-
-        if demo {
-            self.skins = Self.demoSkins
-            self.total = skins.count
-        } else {
-            // 本地缓存先上屏：只有展示成员有缓存，其他成员每次现拉。
-            self.skins = services.medals.cachedSkins(medalId, memberId: memberId)
-            self.total = skins.count
-        }
+        // 本地缓存先上屏：只有展示成员有缓存，其他成员每次现拉。
+        self.skins = services.medals.cachedSkins(medalId, memberId: memberId)
+        self.total = skins.count
     }
 
     // MARK: 展示用
@@ -139,7 +129,7 @@ final class SkinsFeed: ObservableObject {
     /// 页面出现时调用：先把本地数据摆上去，再刷新（已存的皮肤全部更新，之后继续找新增），
     /// 扫到的新数据逐批覆盖，所以退回来不会变空。
     func load() async {
-        guard !isDemo, !isRefreshing else { return }
+        guard !isRefreshing else { return }
         if !isOwner, didLoad { return }
         isRefreshing = true
         errorText = nil
@@ -187,7 +177,7 @@ final class SkinsFeed: ObservableObject {
     }
 
     private func loadArtistName() async {
-        guard artistName.isEmpty, !isDemo, !medalId.isEmpty else { return }
+        guard artistName.isEmpty, !medalId.isEmpty else { return }
         guard let detail = try? await services.medals.detail(
             services.hallURL(memberId),
             medalId: medalId,
@@ -196,24 +186,4 @@ final class SkinsFeed: ObservableObject {
         if let fan = detail.fan, !fan.name.isEmpty { artistName = fan.name }
     }
 
-    // MARK: 演示数据（仅 -demoSkins / -demoSeries 截图用）
-
-    static let demoSkins: [SkinItem] = {
-        var list: [SkinItem] = []
-        for series in 1...3 {
-            for index in 1...3 {
-                var skin = SkinItem()
-                skin.id = "demo-\(series)-\(index)"
-                skin.seq = index
-                skin.name = "\(series * 10)日徽章\(index)"
-                skin.categId = "\(series)"
-                skin.seqNo = "\(series * 10)日徽章\(index)"
-                skin.unlockedDate = "2025-12-0\(index)"
-                skin.userCount = 18033
-                skin.isUnlocked = index != 3
-                list.append(skin)
-            }
-        }
-        return list
-    }()
 }

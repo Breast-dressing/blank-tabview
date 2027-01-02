@@ -19,15 +19,12 @@ final class FanMedalModel: ObservableObject {
     @Published private(set) var member: Member
     @Published private(set) var loading = true
 
-    private let isDemo: Bool
-
     init(memberId: String, medalId: String, medalName: String, scheme: String) {
         self.memberId = memberId
         self.medalId = medalId
         self.medalName = medalName
         self.scheme = scheme
         self.member = AppServices.shared.member(memberId)
-        self.isDemo = ProcessInfo.processInfo.arguments.contains("-demoFanMedal")
     }
 
     /// 顶部显示的名字：优先勋章页里的艺人名，拿不到再退回成员资料里的艺人。
@@ -40,19 +37,6 @@ final class FanMedalModel: ObservableObject {
     func load() async {
         loading = true
 
-        if isDemo {
-            profile = .demo
-            // 成员昵称（真实数据取 SSR 的 Basic.Nick），截图里才能和第一行的「XX的乐迷」区分开。
-            member = Member(
-                itemId: memberId,
-                title: "书欣的小尾巴",
-                pic: "https://y.gtimg.cn/music/photo_new/T001R300x300M0000031rIlo4Xka96_9.jpg"
-            )
-            metrics = Self.demoMetrics(member: member)
-            loading = false
-            return
-        }
-
         if let result = try? await services.metrics.load(memberId, force: true) {
             metrics = result
             member = result.member
@@ -62,38 +46,6 @@ final class FanMedalModel: ObservableObject {
         }
         loading = false
     }
-
-    private static func demoMetrics(member: Member) -> MemberMetrics {
-        var metrics = MemberMetrics(member: member)
-        metrics.weekRank = 12
-        metrics.monthRank = 8
-        metrics.skinCount = 9
-        metrics.medalDesc = "24"
-        // 对应艺人的乐迷值（真实数据来自勋章详情接口的 FanMedalDetail）。
-        metrics.fan = FanMedal(
-            name: "乐迷值",
-            levelText: "V87",
-            alias: "传奇乐迷",
-            rankTitle: "乐迷榜",
-            rankDesc: "第 12 名",
-            current: 50546,
-            upper: 60000
-        )
-        return metrics
-    }
-}
-
-extension FanMedalProfile {
-    /// 仅用于 CI 截图核对。
-    static let demo: FanMedalProfile = {
-        var profile = FanMedalProfile()
-        // 一张真实歌手头像，截图里才能核对镜像 + 渐变模糊的接缝。
-        profile.heroImage = "https://y.gtimg.cn/music/photo_new/T001R800x800M0000031rIlo4Xka96_9.jpg"
-        profile.artistName = "虞书欣"
-        profile.level = 87
-        profile.section = "传奇乐迷"
-        return profile
-    }()
 }
 
 // MARK: - View

@@ -68,27 +68,6 @@ final class RankDetailModel: ObservableObject {
         loading = true
         resetStreaming()
         let gen = generation
-        // 仅 CI 截图核对：-demoRank 直接喂演示数据。
-        if ProcessInfo.processInfo.arguments.contains("-demoRank") {
-            tabs = [
-                MedalTab(name: "周榜", type: 1, id: 1),
-                MedalTab(name: "月榜", type: 2, id: 2),
-                MedalTab(name: "乐迷总榜", type: 3, id: 3),
-                MedalTab(name: "家族总榜", type: 4, id: 4)
-            ]
-            tabsReady = true
-            tab = tabs[0]
-            // 演示数据里让第 3 名对应当前成员，便于核对名次数字（0→3）的递增。
-            var demo = Self.demoMembers
-            demo[2].itemId = memberId
-            detail = RankDetail(items: demo)
-            items = demo
-            rankProgress = 3
-            foundRank = 3
-            visibleCount = pageSize
-            loading = false
-            return
-        }
         do {
             let page = try await services.medals.rankPage(scheme, force: true)
             guard gen == generation else { return }
@@ -139,10 +118,6 @@ final class RankDetailModel: ObservableObject {
     /// 切换榜单标签：页面先切过去，数据随后填入。
     func select(_ target: MedalTab) async {
         guard tabsReady, target.id != tab?.id else { return }
-        if ProcessInfo.processInfo.arguments.contains("-demoRank") {
-            tab = target
-            return
-        }
         // 先切页面：标签、榜名立即更新，列表回到加载态，之后再把数据填进来。
         tab = target
         detail = nil
@@ -211,14 +186,4 @@ final class RankDetailModel: ObservableObject {
         }
     }
 
-    static let demoMembers: [RankMember] = (1...10).map { position in
-        var item = RankMember()
-        item.position = position
-        item.title = "乐迷用户 \(position)"
-        item.wearTexts = position <= 3 ? ["NO.5200370"] : []
-        item.honorTexts = position <= 3 ? ["月第1 马鞍山 CARAT"] : []
-        item.descTexts = ["乐迷值 50546", "上榜12次"]
-        item.praiseNum = position == 1 ? 12362 : 1200 - position * 45
-        return item
-    }
 }

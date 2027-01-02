@@ -66,31 +66,9 @@ final class FamilyDetailModel: ObservableObject {
         return honor.isEmpty ? "--" : honor
     }
 
-    /// 仅用于 CI 截图核对。
-    static let demoFamily = Family(
-        id: "demo-family",
-        name: "石榴裙",
-        leader: "书欣的小尾巴",
-        sign: "每天多攒一点荣誉值",
-        honor: "1,284,600",
-        rank: "12",
-        pkWin: "98",
-        members: "36"
-    )
-
-    private var isDemo: Bool {
-        ProcessInfo.processInfo.arguments.contains("-demoFamily")
-    }
-
     func load() async {
         loading = true
         error = nil
-        if isDemo {
-            members = Self.demoMembers
-            refreshChart()
-            loading = false
-            return
-        }
         if FamilyRepository.hasHonor(currentFamily) == false {
             _ = await services.families.refreshStats(family)
         }
@@ -113,35 +91,16 @@ final class FamilyDetailModel: ObservableObject {
     /// 按当前展示范围重算图表。
     func refreshChart() {
         let range = displayRange
-        if isDemo {
-            let demo = Self.demoChart(from: range.start, to: range.end)
-            applyChart(dates: demo.dates, values: demo.totals, paid: demo.paid)
-            refreshMemberTotals(range: range, memberTotal: demo.totals.reduce(0, +))
-            return
-        }
         let buckets = services.stats.buckets(family, members: members, from: range.start, to: range.end)
         applyChart(dates: buckets.map(\.start), values: buckets.map(\.total), paid: buckets.map(\.paid))
-        refreshMemberTotals(range: range, memberTotal: nil)
+        refreshMemberTotals(range: range)
     }
 
     /// 每位成员在展示时间范围内的荣誉值合计，按合计降序。
-    private func refreshMemberTotals(range: (start: Date, end: Date), memberTotal demoTotal: Double?) {
+    private func refreshMemberTotals(range: (start: Date, end: Date)) {
         let list = members.filter { !$0.title.isEmpty }
         guard !list.isEmpty else {
             memberTotals = []
-            return
-        }
-        if let demoTotal {
-            // 截图用数据：按成员总荣誉占比分摊区间合计，保证与图表总量一致。
-            let weights = list.map { max(Fmt.parseNumber($0.honor), 0) }
-            let sum = weights.reduce(0, +)
-            memberTotals = list.indices
-                .map { index -> FamilyMemberTotal in
-                    let member = list[index]
-                    let share = sum > 0 ? demoTotal * weights[index] / sum : demoTotal / Double(list.count)
-                    return FamilyMemberTotal(id: member.itemId, name: member.title, total: share.rounded())
-                }
-                .sorted { $0.total > $1.total }
             return
         }
         memberTotals = list
@@ -254,68 +213,4 @@ final class FamilyDetailModel: ObservableObject {
         return Array((below + rest).prefix(5))
     }
 
-    // MARK: - 截图用数据
-
-    private static let demoDayValues: [Double] = [1260, 3480, 2150, 4620, 5180, 3860, 6140]
-    private static let demoDayPaid: [Double] = [320, 1280, 460, 1520, 2380, 940, 2960]
-
-    private static func demoChart(
-        from start: Date,
-        to end: Date
-    ) -> (dates: [Date], totals: [Double], paid: [Double]) {
-        let calendar = Calendar.current
-        let last = calendar.startOfDay(for: end)
-        var dates: [Date] = []
-        var totals: [Double] = []
-        var paid: [Double] = []
-        var day = calendar.startOfDay(for: start)
-        var index = 0
-        while day <= last, index < 400 {
-            dates.append(day)
-            let boost = 1 + Double(index / demoDayValues.count) * 0.12
-            totals.append((demoDayValues[index % demoDayValues.count] * boost).rounded())
-            paid.append((demoDayPaid[index % demoDayPaid.count] * boost).rounded())
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-            day = next
-            index += 1
-        }
-        return (dates, totals, paid)
-    }
-
-    private static let demoMembers: [Member] = [
-        demoMember("d1", "书欣的小尾巴", "V87", "128460"),
-        demoMember("d2", "柚子不加糖", "V72", "96210"),
-        demoMember("d3", "阿柚", "V65", "73400"),
-        demoMember("d4", "晚风", "V31", "4820"),
-        demoMember("d5", "半糖去冰", "V12", "320"),
-        demoMember("d6", "小鹿乱撞", "V58", "58300"),
-        demoMember("d7", "橘子汽水", "V44", "41200"),
-        demoMember("d8", "云朵收藏家", "V39", "35600"),
-        demoMember("d9", "桃桃乌龙", "V35", "30150"),
-        demoMember("d10", "不吃香菜", "V33", "27800"),
-        demoMember("d11", "咸鱼翻身", "V29", "22400"),
-        demoMember("d12", "夏至未至", "V27", "19800"),
-        demoMember("d13", "苏打水", "V24", "16300"),
-        demoMember("d14", "阿喵", "V22", "14200"),
-        demoMember("d15", "一颗糖", "V20", "12600"),
-        demoMember("d16", "米粒", "V18", "10800"),
-        demoMember("d17", "卷卷", "V17", "9700"),
-        demoMember("d18", "木木", "V16", "8600"),
-        demoMember("d19", "南风知我意", "V15", "7800"),
-        demoMember("d20", "甜筒", "V14", "6900"),
-        demoMember("d21", "布丁", "V13", "6100"),
-        demoMember("d22", "七喜", "V12", "5400"),
-        demoMember("d23", "小满", "V11", "4700"),
-        demoMember("d24", "慢慢", "V10", "4100"),
-        demoMember("d25", "星星泡饭", "V9", "3500"),
-        demoMember("d26", "鹿鹿", "V8", "2900"),
-        demoMember("d27", "阿呆", "V7", "2300"),
-        demoMember("d28", "小饼干", "V6", "1700"),
-        demoMember("d29", "糯米团", "V5", "1100"),
-        demoMember("d30", "月球背面", "V4", "260")
-    ]
-
-    private static func demoMember(_ id: String, _ title: String, _ medal: String, _ honor: String) -> Member {
-        Member(itemId: id, title: title, medal: medal, honor: honor, artistName: "虞书欣")
-    }
 }

@@ -264,9 +264,3 @@ struct SkinSeriesPage: View {
         }
     }
 }
-
-#Preview {
-    NavigationStack {
-        SkinsView(memberId: "12345", medalId: "3069960", medalName: "虞书欣乐迷", scheme: "")
-    }
-}

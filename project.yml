@@ -17,10 +17,8 @@ settings:
     ENABLE_PREVIEWS: YES
 
 packages:
-  FrontAM:
-    url: https://github.com/Fab1e2000/FrontAM.git
-    # 当前播放 / 歌单适配层按 0.4.4 API 编写；0.4.x 后续版本已发生不兼容变更。
-    exactVersion: "0.4.4"
+  MusicUI:
+    path: Vendor/MusicUI
 
 targets:
   BlankTabView:
@@ -29,8 +27,8 @@ targets:
     sources:
       - path: Sources/BlankTabView
     dependencies:
-      - package: FrontAM
-        product: FrontAM
+      - package: MusicUI
+        product: MusicUI
     info:
       path: Sources/BlankTabView/Info.plist
       properties:

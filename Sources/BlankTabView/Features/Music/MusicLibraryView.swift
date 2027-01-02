@@ -1,4 +1,4 @@
-import FrontAM
+import MusicUI
 import Observation
 import SwiftUI
 
@@ -45,14 +45,6 @@ final class MusicDiscoveryModel: ObservableObject {
         isLoading = true
         errorMessage = nil
 
-        if MusicDemoData.isEnabled {
-            playlists = MusicDemoData.recommendedPlaylists
-            newSongs = MusicDemoData.newSongs
-            hasLoaded = true
-            isLoading = false
-            return
-        }
-
         async let playlistRequest = NeteaseMusicAPI.recommendedPlaylists(limit: 12)
         async let songRequest = NeteaseMusicAPI.newSongs(limit: 8)
         var errors: [String] = []
@@ -98,12 +90,12 @@ final class MusicDiscoveryModel: ObservableObject {
     }
 }
 
-/// 音乐页：直接用 NeoMusic / FrontAM 原版的 HomeFeedView 与 LibraryHomeView。
-/// 迷你播放器和可展开的播放页由根 TabView 上的 FrontAMPlayerPopup 提供。
+/// 音乐页：使用音乐界面库的 HomeFeedView 与 LibraryHomeView。
+/// 迷你播放器和可展开的播放页由根 TabView 上的 MusicUIPlayerPopup 提供。
 struct MusicLibraryView: View {
     @StateObject private var hub = MediaHub.shared
-    @State private var home = FrontAMMusicHomeController()
-    @State private var libraryHome = FrontAMMusicLibraryHomeController()
+    @State private var home = MusicHomeController()
+    @State private var libraryHome = MusicLibraryHomeController()
     @Environment(MusicLibraryNavigationState.self) private var navigationState
 
     var body: some View {
@@ -138,16 +130,15 @@ struct MusicLibraryView: View {
             .navigationDestination(for: MusicDestination.self) { destination in
                 switch destination {
                 case .playlist(let playlist):
-                    FrontAMMusicPlaylistHostView(playlist: playlist)
+                    MusicPlaylistHostView(playlist: playlist)
                 case .route(let route):
-                    FrontAMMusicRouteHostView(route: route, controller: libraryHome)
+                    MusicRouteHostView(route: route, controller: libraryHome)
                 }
             }
             .sheet(isPresented: $navigation.showSearch) {
                 MusicSearchView()
             }
             .task {
-                prepareDemoLaunchIfNeeded()
                 async let hubStart: Void = hub.start()
                 async let homeStart: Void = home.start()
                 _ = await (hubStart, homeStart)
@@ -160,7 +151,7 @@ struct MusicLibraryView: View {
         .environment(\.songMenuActions, libraryHome.bridge.songMenuActions)
         .environment(\.collectionMenuActions, libraryHome.collectionMenuActions)
         .environment(\.artworkLoadAction, ArtworkLoadAction(artworkProvider: home.artworkLoader))
-        .environment(\.frontAMPageToolbarAccessory, FrontAMPageToolbarAccessory {
+        .environment(\.musicUIPageToolbarAccessory, MusicUIPageToolbarAccessory {
             Button {
                 navigationState.showSearch = true
             } label: {
@@ -193,21 +184,4 @@ struct MusicLibraryView: View {
         }
     }
 
-    // MARK: - 启动与演示
-
-    private func prepareDemoLaunchIfNeeded() {
-        guard MediaDemo.isEnabled else { return }
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-demoMusicLibrary") {
-            navigationState.segment = .library
-        }
-        if arguments.contains("-demoMusicPlaylist"),
-           let playlist = MusicDemoData.recommendedPlaylists.first,
-           !navigationState.path.contains(.playlist(playlist)) {
-            navigationState.path.append(.playlist(playlist))
-        }
-        if arguments.contains("-demoMusicSearch") {
-            navigationState.showSearch = true
-        }
-    }
 }

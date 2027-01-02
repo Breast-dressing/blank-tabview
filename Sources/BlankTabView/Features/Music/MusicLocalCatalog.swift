@@ -1,7 +1,7 @@
 import Foundation
 
 /// Local audio albums collected from the existing media hub. Shared by the
-/// NeoMusic Home quick actions, the original library home and playlist routing.
+/// Music home quick actions, library home and playlist routing.
 @MainActor
 enum MusicLocalCatalog {
     static func tracks(from hub: MediaHub) -> [MusicTrack] {

@@ -45,7 +45,7 @@ struct MediaSourcesView: View {
                             }
                         }
                     }
-                    .disabled(hub.isScanning || hub.isDemoMode)
+                    .disabled(hub.isScanning)
 
                     NavigationLink {
                         MediaConnectionEditor()
@@ -173,7 +173,7 @@ struct MediaConnectionEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var kind: MediaConnectionKind = .webdav
-    @State private var presetID = ProcessInfo.processInfo.arguments.contains("-demoAddSource") ? "synology" : "custom"
+    @State private var presetID = "custom"
     @State private var name = ""
     @State private var url = ""
     @State private var username = ""

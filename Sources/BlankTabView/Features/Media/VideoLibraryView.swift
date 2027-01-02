@@ -59,10 +59,6 @@ struct VideoLibraryView: View {
             }
             .task {
                 await hub.start()
-                if hub.isDemoMode, selected == nil,
-                   ProcessInfo.processInfo.arguments.contains("-demoVideoDetail") {
-                    selected = sourceVideos.first
-                }
             }
             .onChange(of: hub.connections.map(\.id)) { _, ids in
                 if let selectedConnectionID, !ids.contains(selectedConnectionID) {
@@ -90,12 +86,10 @@ struct VideoLibraryView: View {
                 }
             }
             Divider()
-            if !hub.isDemoMode {
-                Button {
-                    Task { await hub.scanAll(force: true) }
-                } label: {
-                    Label("扫描全部媒体源", systemImage: "arrow.clockwise")
-                }
+            Button {
+                Task { await hub.scanAll(force: true) }
+            } label: {
+                Label("扫描全部媒体源", systemImage: "arrow.clockwise")
             }
             Button {
                 showSources = true
@@ -517,7 +511,7 @@ struct VideoDetailView: View {
     @StateObject private var hub = MediaHub.shared
     @State private var player: AVPlayer?
     @State private var showPlayer = false
-    @State private var showDemoAlert = false
+    @State private var showPlaybackError = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -557,10 +551,10 @@ struct VideoDetailView: View {
         .sheet(isPresented: $showSources) {
             MediaSourcesView()
         }
-        .alert("演示模式", isPresented: $showDemoAlert) {
+        .alert("无法播放", isPresented: $showPlaybackError) {
             Button("好", role: .cancel) {}
         } message: {
-            Text("这张截图使用的是内置演示数据，没有包含真实视频文件。连接真实媒体源后即可播放。")
+            Text("当前媒体没有可用的播放地址，请检查媒体源连接或重新扫描。")
         }
     }
 
@@ -710,7 +704,7 @@ struct VideoDetailView: View {
 
     private func startPlayback() {
         guard let asset = MediaPlayback.asset(for: item) else {
-            showDemoAlert = true
+            showPlaybackError = true
             return
         }
         let savedPosition = MediaWatchProgressStore.shared.position(for: item.id)

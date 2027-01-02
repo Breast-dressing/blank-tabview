@@ -13,12 +13,9 @@ final class MediaHub: ObservableObject {
     @Published private(set) var metadataStatus = ""
     @Published private(set) var lastScanAt: Date?
 
-    let isDemoMode: Bool
     private var started = false
 
-    private init() {
-        self.isDemoMode = MediaDemo.isEnabled
-    }
+    private init() {}
 
     var videos: [MediaItem] { items.filter { $0.kind == .video } }
     var audios: [MediaItem] { items.filter { $0.kind == .audio } }
@@ -31,13 +28,6 @@ final class MediaHub: ObservableObject {
     func start() async {
         guard !started else { return }
         started = true
-
-        if isDemoMode {
-            connections = MediaDemo.connections
-            items = MediaDemo.items
-            lastScanAt = MediaDemo.lastScanAt
-            return
-        }
 
         let library = MediaLibraryStore.load()
         connections = library.connections
@@ -84,7 +74,7 @@ final class MediaHub: ObservableObject {
 
     /// force = false 时只扫描 30 分钟内没扫描过的连接。
     func scanAll(force: Bool) async {
-        guard !isScanning, !isDemoMode else { return }
+        guard !isScanning else { return }
 
         let now = Date()
         let targets = connections.filter { connection in
@@ -142,7 +132,6 @@ final class MediaHub: ObservableObject {
     }
 
     private func persist() {
-        guard !isDemoMode else { return }
         MediaLibraryStore.save(MediaLibraryData(connections: connections, items: items))
     }
 

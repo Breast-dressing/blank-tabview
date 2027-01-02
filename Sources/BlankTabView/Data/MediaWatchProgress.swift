@@ -33,11 +33,7 @@ final class MediaWatchProgressStore: ObservableObject {
     @Published private(set) var entries: [String: MediaWatchProgress]
 
     private init() {
-        if MediaDemo.isEnabled {
-            entries = MediaDemo.watchProgress
-        } else {
-            entries = MediaLibraryStore.loadWatchProgress()
-        }
+        entries = MediaLibraryStore.loadWatchProgress()
     }
 
     func entry(for itemID: String) -> MediaWatchProgress? {
@@ -63,9 +59,7 @@ final class MediaWatchProgressStore: ObservableObject {
         } else {
             entries[itemID] = progress
         }
-        if !MediaDemo.isEnabled {
-            MediaLibraryStore.saveWatchProgress(entries)
-        }
+        MediaLibraryStore.saveWatchProgress(entries)
     }
 
     /// 「继续观看」按最近播放排序，过滤已看完的条目。

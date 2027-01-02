@@ -39,7 +39,7 @@ final class MediaTests: XCTestCase {
             MediaImageSource.remote(url, connectionId: first).cacheKey,
             MediaImageSource.remote(url, connectionId: second).cacheKey
         )
-        XCTAssertEqual(MediaImageSource.asset("demo-poster-1").cacheKey, "asset::demo-poster-1")
+        XCTAssertEqual(MediaImageSource.asset("fixture-poster-1").cacheKey, "asset::fixture-poster-1")
     }
 
     func testWebDAVMultistatusParser() {

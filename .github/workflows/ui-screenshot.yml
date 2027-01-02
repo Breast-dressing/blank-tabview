@@ -35,6 +35,7 @@ jobs:
             -derivedDataPath build/DD CODE_SIGNING_ALLOWED=NO
 
       # 每步单独截图；某一步失败时前面已拍到的仍会进产物与 release。
+      # 不使用内置演示数据，只截正常启动后的四标签页面。
       - name: Screenshot each tab
         run: |
           set -euo pipefail
@@ -51,116 +52,6 @@ jobs:
             xcrun simctl io booted screenshot "build/shot-$tab.png"
             echo "shot $tab done"
           done
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoProfile 2>&1 | tee build/launch-profile-data.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-profile-data.png
-          echo "shot profile data done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoVideo 2>&1 | tee build/launch-video.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-video.png
-          echo "shot video done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic 2>&1 | tee build/launch-music.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-music.png
-          echo "shot music done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoMusicLibrary 2>&1 | tee build/launch-music-library.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-music-library.png
-          echo "shot music library done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab photos -demoPhotos 2>&1 | tee build/launch-photos.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-photos.png
-          echo "shot photos done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoVideo -demoVideoDetail 2>&1 | tee build/launch-videodetail.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-video-detail.png
-          echo "shot video detail done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoNowPlaying 2>&1 | tee build/launch-nowplaying.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-music-player.png
-          echo "shot music player done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoLyrics 2>&1 | tee build/launch-music-lyrics.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-music-lyrics.png
-          echo "shot music lyrics done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab music -demoMusic -demoMusicPlaylist 2>&1 | tee build/launch-music-playlist.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-music-playlist.png
-          echo "shot music playlist done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab photos -demoPhotos -demoPhotoViewer 2>&1 | tee build/launch-photoviewer.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-photo-viewer.png
-          echo "shot photo viewer done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoSources 2>&1 | tee build/launch-sources.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-sources.png
-          echo "shot sources done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab video -demoAddSource 2>&1 | tee build/launch-addsource.txt
-          sleep 9
-          xcrun simctl io booted screenshot build/shot-add-source.png
-          echo "shot add source done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoSkin 2>&1 | tee build/launch-sheet.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-sheet.png"
-          echo "shot sheet done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoSkinLocked 2>&1 | tee build/launch-skinlocked.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-skinlocked.png"
-          echo "shot locked skin done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoSkins 2>&1 | tee build/launch-skins.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-skins.png"
-          echo "shot skins done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoSeries 2>&1 | tee build/launch-series.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-series.png"
-          echo "shot series done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoMedalSheet 2>&1 | tee build/launch-medalsheet.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-medalsheet.png"
-          echo "shot medal sheet done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoMedals 2>&1 | tee build/launch-medals.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-medals.png"
-          echo "shot medals hall done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoFanMedal 2>&1 | tee build/launch-fanmedal.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-fanmedal.png"
-          echo "shot fan medal done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoFamily 2>&1 | tee build/launch-family.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-family.png"
-          echo "shot family done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoFamily -demoShare 2>&1 | tee build/launch-share.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-share.png"
-          echo "shot share done"
-          xcrun simctl terminate booted com.breastdressing.blanktabview || true
-          xcrun simctl launch booted com.breastdressing.blanktabview -startTab profile -demoRank 2>&1 | tee build/launch-rank.txt
-          sleep 9
-          xcrun simctl io booted screenshot "build/shot-rank.png"
-          echo "shot rank done"
 
           echo "== crash reports =="
           ls -lt ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true

@@ -50,10 +50,6 @@ struct PhotoLibraryView: View {
             }
             .task {
                 await hub.start()
-                if hub.isDemoMode, viewerItem == nil,
-                   ProcessInfo.processInfo.arguments.contains("-demoPhotoViewer") {
-                    viewerItem = hub.images.first
-                }
             }
         }
     }

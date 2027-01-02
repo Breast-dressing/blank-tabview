@@ -10,8 +10,6 @@ struct MedalDetailSheet: View {
     /// 系列（模块）名：与皮肤弹窗一致，标题栏显示它。
     var seriesName: String = ""
     var zoomNamespace: Namespace.ID? = nil
-    /// 截图 / 调试时直接喂分级数据，跳过网络。
-    var demoLevels: [MedalLevel]? = nil
 
     @State private var levels: [MedalLevel] = []
     @State private var numbers = MedalDetailNumbers()
@@ -35,7 +33,7 @@ struct MedalDetailSheet: View {
     }
 
     /// 限量编号：只认 OldMedalDetail.MedalList[*].NumberInfo.Content；
-    /// 接口还没回来时先用列表卡带过来的同一个字段（demo 也走这条）。
+    /// 接口还没回来时先用列表卡带过来的同一个字段。
     private var numberText: String {
         let fromDetail = numbers.number(for: current.medalId)
         if !fromDetail.isEmpty { return fromDetail }
@@ -110,10 +108,6 @@ struct MedalDetailSheet: View {
     }
 
     private func load() async {
-        if let demoLevels, !demoLevels.isEmpty {
-            apply(demoLevels)
-            return
-        }
         guard !target.medalId.isEmpty else { return }
         do {
             let info = try await AppServices.shared.api.fetchMedalDetailNumbers(

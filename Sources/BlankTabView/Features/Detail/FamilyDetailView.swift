@@ -400,27 +400,6 @@ struct FamilyShareCard: View {
     }
 }
 
-// MARK: - 分享图片（截图核对用）
-
-/// 仅用于 CI 截图核对：把分享图片的内容直接铺在屏幕上。
-struct FamilyShareCardDemo: View {
-    @StateObject private var model = FamilyDetailModel(family: FamilyDetailModel.demoFamily)
-
-    var body: some View {
-        ScrollView {
-            FamilyShareCard(
-                familyName: model.currentFamily.name,
-                rangeLabel: model.shareRangeLabel,
-                totalText: model.rangeTotalText,
-                members: model.memberTotals
-            )
-            .padding(24)
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .task { await model.load() }
-    }
-}
-
 // MARK: - 滚动探测
 
 /// 内容顶部的全局坐标，用来判断页面标题是否已被工具栏遮住。
@@ -445,11 +424,5 @@ extension FamilyDetailView {
             honorTexts: [],
             descTexts: ["荣誉值 \(member.honor)"]
         )
-    }
-}
-
-#Preview {
-    NavigationStack {
-        FamilyDetailView(family: Family(id: "1", name: "石榴裙"))
     }
 }

@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 音乐资料库：喜爱歌曲、用户歌单与持久化。演示模式使用内存数据，避免污染真实资料库。
+/// 音乐资料库：喜爱歌曲、用户歌单与持久化。
 @MainActor
 final class MusicLibraryStore: ObservableObject {
     static let shared = MusicLibraryStore()
@@ -9,26 +9,17 @@ final class MusicLibraryStore: ObservableObject {
     @Published private(set) var favoriteTracks: [MusicTrack]
     @Published private(set) var playlists: [MusicPlaylist]
 
-    let isDemo: Bool
-
     private let favoritesURL: URL
     private let playlistsURL: URL
     private let persistenceEnabled: Bool
 
-    init(isDemo: Bool = MediaDemo.isEnabled, persistenceEnabled: Bool = true) {
-        self.isDemo = isDemo
-        self.persistenceEnabled = persistenceEnabled && !isDemo
+    init(persistenceEnabled: Bool = true) {
+        self.persistenceEnabled = persistenceEnabled
         let directory = Self.applicationSupportDirectory()
         favoritesURL = directory.appendingPathComponent("music-favorites.json")
         playlistsURL = directory.appendingPathComponent("music-playlists.json")
-
-        if isDemo {
-            favoriteTracks = MusicDemoData.favorites
-            playlists = MusicDemoData.libraryPlaylists
-        } else {
-            favoriteTracks = Self.load([MusicTrack].self, from: favoritesURL) ?? []
-            playlists = Self.load([MusicPlaylist].self, from: playlistsURL) ?? []
-        }
+        favoriteTracks = Self.load([MusicTrack].self, from: favoritesURL) ?? []
+        playlists = Self.load([MusicPlaylist].self, from: playlistsURL) ?? []
     }
 
     // MARK: - 喜爱

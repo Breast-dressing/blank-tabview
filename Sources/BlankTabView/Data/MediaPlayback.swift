@@ -46,7 +46,7 @@ final class MediaPlaybackController: ObservableObject {
         return min(max(currentTime / duration, 0), 1)
     }
 
-    /// 只选中曲目、不开始播放（演示截图与切歌前使用）。
+    /// 只选中曲目、不开始播放（切歌前使用）。
     func select(_ item: MediaItem) {
         cleanup()
         currentItem = item
@@ -66,7 +66,7 @@ final class MediaPlaybackController: ObservableObject {
         duration = item.duration ?? 0
         setupPlayer(for: item)
         if player == nil {
-            // 演示数据没有真实文件时只切换选中态，避免点击无反馈。
+            // 没有真实文件时只切换选中态，避免点击无反馈。
             isPlaying = false
             return
         }

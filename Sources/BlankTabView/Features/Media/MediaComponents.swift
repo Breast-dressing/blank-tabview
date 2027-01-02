@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 统一的媒体图片视图：远程图片带 WebDAV 鉴权，本地 / 演示资源直接读缓存。
+/// 统一的媒体图片视图：远程图片带 WebDAV 鉴权，本地 / 内置资源直接读缓存。
 struct MediaThumbnail: View {
     let source: MediaImageSource?
     var symbol: String = "photo"

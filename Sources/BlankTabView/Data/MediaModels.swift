@@ -88,7 +88,7 @@ struct MediaConnection: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// 扫描出来的一项媒体。海报 / 封面优先用本地缓存，其次网络地址，演示数据用内置资源。
+/// 扫描出来的一项媒体。海报 / 封面优先用本地缓存，其次网络地址，最后使用内置资源。
 struct MediaItem: Codable, Identifiable, Hashable, Sendable {
     var id: String
     var connectionId: UUID?
@@ -114,7 +114,7 @@ struct MediaItem: Codable, Identifiable, Hashable, Sendable {
     var posterLocalPath: String?
     var backdropRemoteURL: String?
     var backdropLocalPath: String?
-    /// 演示数据使用的 Asset 名称（海报 / 专辑封面 / 图片）。
+    /// 内置图片资源的 Asset 名称（海报 / 专辑封面 / 图片）。
     var posterAssetName: String?
     var backdropAssetName: String?
     var metadataFetched: Bool = false

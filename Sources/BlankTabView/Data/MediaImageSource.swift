@@ -1,6 +1,6 @@
 import Foundation
 
-/// 媒体图片的来源：内置演示资源、本地文件、带鉴权的远程地址。
+/// 媒体图片的来源：内置资源、本地文件、带鉴权的远程地址。
 enum MediaImageSource: Hashable, Sendable {
     case asset(String)
     case local(String)

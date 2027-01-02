@@ -14,7 +14,7 @@ enum MusicSearchScope: String, CaseIterable, Identifiable {
     }
 }
 
-/// 在线搜索：搜索网易云歌曲与歌单；演示模式在本地演示目录中搜索，避免网络依赖。
+/// 在线搜索：搜索网易云歌曲与歌单。
 struct MusicSearchView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -94,7 +94,7 @@ struct MusicSearchView: View {
                 }
             }
             .navigationDestination(item: $selectedPlaylist) { playlist in
-                FrontAMMusicPlaylistHostView(playlist: playlist)
+                MusicPlaylistHostView(playlist: playlist)
             }
             .task(id: requestKey) {
                 await searchAfterDebounce()
@@ -173,25 +173,6 @@ struct MusicSearchView: View {
         errorMessage = nil
         songs = []
         playlists = []
-
-        if MusicDemoData.isEnabled {
-            if scope == .songs {
-                songs = MusicDemoData.newSongs.filter { track in
-                    track.title.localizedCaseInsensitiveContains(text)
-                        || track.artist.localizedCaseInsensitiveContains(text)
-                        || track.album.localizedCaseInsensitiveContains(text)
-                }
-            } else {
-                playlists = MusicDemoData.recommendedPlaylists.filter { playlist in
-                    playlist.title.localizedCaseInsensitiveContains(text)
-                        || playlist.creator.localizedCaseInsensitiveContains(text)
-                        || (playlist.detail ?? "").localizedCaseInsensitiveContains(text)
-                }
-            }
-            hasSearched = true
-            isLoading = false
-            return
-        }
 
         do {
             if scope == .songs {

@@ -124,9 +124,9 @@ final class MusicTests: XCTestCase {
         let empty = try NeteaseMusicAPI.decodeLyrics(Data("{}".utf8))
         XCTAssertTrue(empty.isEmpty)
 
-        let streamJSON = #"{"data":[{"url":"http://m10.music.126.net/demo.mp3","br":320000}]}"#
+        let streamJSON = #"{"data":[{"url":"http://m10.music.126.net/sample.mp3","br":320000}]}"#
         let url = try NeteaseMusicAPI.decodeStreamURL(Data(streamJSON.utf8))
-        XCTAssertEqual(url?.absoluteString, "https://m10.music.126.net/demo.mp3")
+        XCTAssertEqual(url?.absoluteString, "https://m10.music.126.net/sample.mp3")
         let noURL = try NeteaseMusicAPI.decodeStreamURL(Data(#"{"data":[{"url":null}]}"#.utf8))
         XCTAssertNil(noURL)
     }
@@ -134,10 +134,23 @@ final class MusicTests: XCTestCase {
 
 @MainActor
 final class MusicLibraryStoreTests: XCTestCase {
-    func testDemoLibraryCreatesAndFillsPlaylist() {
-        let store = MusicLibraryStore(isDemo: true, persistenceEnabled: false)
-        let track = MusicDemoData.tracks[0]
-        XCTAssertFalse(store.libraryPlaylists.isEmpty)
+    private func makeTrack() -> MusicTrack {
+        MusicTrack.online(
+            id: 1,
+            title: "测试歌曲",
+            artist: "测试艺人",
+            album: "测试专辑",
+            duration: 180,
+            artworkURL: nil,
+            fee: 0
+        )
+    }
+
+    func testLibraryCreatesAndFillsPlaylist() {
+        let store = MusicLibraryStore(persistenceEnabled: false)
+        let track = makeTrack()
+        XCTAssertFalse(store.isFavorite(track))
+        store.toggleFavorite(track)
         XCTAssertTrue(store.isFavorite(track))
 
         let created = store.createPlaylist(named: "测试歌单")
@@ -155,8 +168,8 @@ final class MusicLibraryStoreTests: XCTestCase {
     }
 
     func testFavoriteToggle() {
-        let store = MusicLibraryStore(isDemo: true, persistenceEnabled: false)
-        let track = MusicDemoData.tracks[1]
+        let store = MusicLibraryStore(persistenceEnabled: false)
+        let track = makeTrack()
         let wasFavorite = store.isFavorite(track)
         store.toggleFavorite(track)
         XCTAssertEqual(store.isFavorite(track), !wasFavorite)

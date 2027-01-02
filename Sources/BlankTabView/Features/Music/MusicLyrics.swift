@@ -167,12 +167,9 @@ private extension MusicLyrics {
     }
 }
 
-/// 歌词来源：演示词、网易云在线歌词、本地同目录 `.lrc`。
+/// 歌词来源：网易云在线歌词、本地同目录 `.lrc`。
 enum MusicLyricsService {
     static func load(for track: MusicTrack) async throws -> MusicLyrics {
-        if MusicDemoData.isEnabled, let demo = MusicDemoData.lyrics(for: track) {
-            return demo
-        }
         if let onlineID = track.onlineID, !track.isLocal {
             return try await NeteaseMusicAPI.lyrics(songID: onlineID)
         }
