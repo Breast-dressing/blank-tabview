@@ -79,7 +79,7 @@ final class MusicPlaylistBridge: MusicUIPlaylistSource {
     @ObservationIgnored private var extraPlaylists: [MusicPlaylist] = []
     @ObservationIgnored private var storedFolders: [PlaylistFolder] = []
     @ObservationIgnored private var storedPlacement: [String: String] = [:]
-    @ObservationIgnored private var storedRecentMove: MusicRecentPlaylistMove?
+    @ObservationIgnored private var storedRecentMove: MusicUIRecentPlaylistMove?
 
     private(set) var loadedPlaylist: MusicPlaylist
     private(set) var revision = 0
@@ -89,7 +89,7 @@ final class MusicPlaylistBridge: MusicUIPlaylistSource {
     var pendingDeletion: LibraryPlaylistItem?
     var pendingMove: LibraryPlaylistItem?
     var pendingEdit: LibraryPlaylistItem?
-    var pendingAddition: MusicPendingPlaylistAddition?
+    var pendingAddition: MusicUIPendingPlaylistAddition?
 
     init(playlist: MusicPlaylist, extras: [MusicPlaylist] = []) {
         loadedPlaylist = playlist
@@ -126,7 +126,7 @@ final class MusicPlaylistBridge: MusicUIPlaylistSource {
         return storedPlacement
     }
 
-    var recentMove: MusicRecentPlaylistMove? {
+    var recentMove: MusicUIRecentPlaylistMove? {
         _ = revision
         return storedRecentMove
     }
@@ -308,7 +308,7 @@ final class MusicPlaylistBridge: MusicUIPlaylistSource {
 
     func move(playlistID: String, to folderID: String?) {
         storedPlacement[playlistID] = folderID
-        storedRecentMove = folderID.map(MusicRecentPlaylistMove.init)
+        storedRecentMove = folderID.map(MusicUIRecentPlaylistMove.init)
         bumpRevision()
     }
 
@@ -320,7 +320,7 @@ final class MusicPlaylistBridge: MusicUIPlaylistSource {
         bumpRevision()
     }
 
-    func consumeRecentMove(_ move: MusicRecentPlaylistMove) -> PlaylistFolder? {
+    func consumeRecentMove(_ move: MusicUIRecentPlaylistMove) -> PlaylistFolder? {
         guard storedRecentMove == move else { return nil }
         storedRecentMove = nil
         return storedFolders.first { $0.id == move.folderID }
