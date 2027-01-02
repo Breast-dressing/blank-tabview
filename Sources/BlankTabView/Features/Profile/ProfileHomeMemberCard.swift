@@ -1,15 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// 首页成员卡的内容：只保留艺人勋章和家族列表，不包含成员头像、名字或四项指标。
+/// 首页成员卡的内容：艺人勋章、家族列表和家族成员头像；不包含选中成员自己的头像、名字或四项指标。
 struct ProfileHomeMemberCardContent: Equatable {
     let medalImageURL: String?
     let artistName: String
     let medalLevel: String
     let medalNameplate: String
     let families: [Family]
+    let members: [Member]
 
-    init(metrics: MemberMetrics, families: [Family]) {
+    init(metrics: MemberMetrics, families: [Family], members: [Member] = []) {
         let fan = metrics.fan
         let imageURL = fan?.pic.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.medalImageURL = imageURL.isEmpty ? nil : imageURL
@@ -29,6 +30,7 @@ struct ProfileHomeMemberCardContent: Equatable {
         let badge = metrics.member.fanBadge.trimmingCharacters(in: .whitespacesAndNewlines)
         self.medalNameplate = badge.isEmpty ? "--" : badge
         self.families = Array(families.prefix(4))
+        self.members = Array(members.prefix(3))
     }
 }
 
@@ -89,7 +91,7 @@ struct ProfileHomeMemberCard: View {
     }
 
     private var familyColumn: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 10) {
             if content.families.isEmpty {
                 Text("还没有家族，去右上角设置里添加")
                     .font(.footnote)
@@ -110,6 +112,15 @@ struct ProfileHomeMemberCard: View {
                     }
                 }
             }
+
+            if !content.members.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(content.members) { member in
+                        ProfileHomeMemberAvatar(member: member)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -121,17 +132,17 @@ struct ProfileHomeMemberCard: View {
             onTapFamily?(family)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-            Text(name)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundStyle(.primary)
-                .lineLimit(2)
+                Text(name)
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
 
-            Text("\(weeklyHonor)荣誉值")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .lineLimit(2)
+                Text("\(weeklyHonor)荣誉值")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -139,6 +150,51 @@ struct ProfileHomeMemberCard: View {
         .disabled(onTapFamily == nil)
         .accessibilityLabel("\(name)，本周荣誉值 \(weeklyHonor)")
         .accessibilityHint("查看家族详情")
+    }
+}
+
+/// 家族成员头像：真实头像加载失败时显示成员昵称首字，避免三个相同的占位人形。
+private struct ProfileHomeMemberAvatar: View {
+    let member: Member
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color(uiColor: .tertiarySystemFill))
+
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else if !initial.isEmpty {
+                Text(initial)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: "person.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 36, height: 36)
+        .clipShape(Circle())
+        .task(id: member.pic) {
+            image = nil
+            let url = member.pic.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !url.isEmpty else { return }
+            if let cached = RemoteImageLoader.cached(url) {
+                image = cached
+                return
+            }
+            image = await RemoteImageLoader.image(for: url)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(member.title.isEmpty ? "成员头像" : "成员 \(member.title)")
+    }
+
+    private var initial: String {
+        String(member.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1))
     }
 }
 

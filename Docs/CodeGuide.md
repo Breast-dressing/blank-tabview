@@ -12,11 +12,11 @@
 
 ## 1. 项目一览
 
-这是一个四标签的 SwiftUI 应用，显示名为「点点」。代码共 107 个 Swift 文件、约 1.91 万行（其中首页业务与媒体库占主要部分），另有 7 个单元测试文件、61 个测试。
+这是一个四标签的 SwiftUI 应用，显示名为「点点」。代码共 108 个 Swift 文件、约 1.94 万行（其中首页业务与媒体库占主要部分），另有 8 个单元测试文件、67 个测试。
 
 | 标签 | 入口 | 主要功能 |
 | --- | --- | --- |
-| 首页 | `Sources/BlankTabView/Pages/ProfilePage.swift` | 原生成员卡（艺人勋章 + 最多四个家族）、近 7 天荣誉、乐迷值、荣誉记录；勋章图片进乐迷皮肤，家族格进家族详情 |
+| 首页 | `Sources/BlankTabView/Pages/ProfilePage.swift` | 原生成员卡（艺人勋章 + 最多四个家族 + 家族成员头像）、票夹 / 卡册横向收藏架、近 7 天荣誉、乐迷值、荣誉记录；勋章图片进乐迷皮肤，家族格进家族详情 |
 | 影视 | `Sources/BlankTabView/Features/Media/VideoLibraryView.swift` | 继续观看、全部视频、按来源筛选、搜索；影视详情与 AVPlayer 播放；媒体源管理 |
 | 音乐 | `Sources/BlankTabView/Features/Music/MusicLibraryView.swift` | FrontAM 原版主页 / 资料库 / 歌单 / 播放器界面；本地与在线免费音乐；搜索、歌词 |
 | 图片 | `Sources/BlankTabView/Features/Media/PhotoLibraryView.swift` | 按月分组的图片网格、全屏图片查看、媒体源管理 |
@@ -99,10 +99,11 @@
   - 可滚动内容；
   - 右上角齿轮按钮打开设置 sheet。
 - 内容由以下部分构成：
-  1. `ProfileHomeMemberCard` 原生成员卡（`GroupBox`）：左侧艺人勋章，右侧家族列表；
-  2. 加载成功且无错误时，`ProfileDetailSection`（近 7 天荣誉柱状图、乐迷值进度、最近 5 组荣誉记录）；
-  3. 加载失败时，错误卡和「重新加载」按钮。
-- 没有成员 / 还在加载时，成员卡使用空数据样式：显示勋章占位图、「--」和「还没有家族」提示；成员头像、名字和四项指标不再出现在首页卡片。
+  1. `ProfileHomeMemberCard` 原生成员卡（`GroupBox`）：左侧艺人勋章，右侧家族列表和家族成员头像；
+  2. `ProfileCollectibleSections`：成员卡下方的票夹、卡册两个横向图片收藏架；
+  3. 加载成功且无错误时，`ProfileDetailSection`（近 7 天荣誉柱状图、乐迷值进度、最近 5 组荣誉记录）；
+  4. 加载失败时，错误卡和「重新加载」按钮。
+- 没有成员 / 还在加载时，成员卡使用空数据样式：显示勋章占位图、「--」和「还没有家族」提示；选中成员自己的头像、名字和四项指标不在首页卡片上显示。
 
 数据流（`Features/Profile/ProfileViewModel.swift`）：
 
@@ -111,19 +112,31 @@
 3. 从 `AppStore.selectedMemberId` 读当前成员；没有明确选中且只有一个缓存成员时自动选中。
 4. 选中成员变化时先清空指标与荣誉。
 5. `MemberMetricsService.ensureMember` 补成员资料 → `load` 拉成员指标 → `HonorRepository.groupsOf` 取荣誉分组。
-6. 接口失败时仍展示成员缓存信息，并单独显示错误。
-7. 设置页关闭后强制重新加载。
-8. 启动参数 `-demoProfile` 时使用内置演示数据，不走网络。
+6. 用 `FamilyRepository.familyOfMember` 找到选中成员当前家族，再异步 `loadMembers(family)`；结果写入 `familyMembers`，首页成员卡只取前 3 个。
+7. 接口失败时仍展示成员缓存信息，并单独显示错误。
+8. 设置页关闭后强制重新加载。
+9. 启动参数 `-demoProfile` 时使用内置演示数据（含家族成员头像），不走网络。
 
 `ProfileHomeMemberCard`（`Features/Profile/ProfileHomeMemberCard.swift`）：
 
-- 数据由 `ProfileHomeMemberCardContent` 从 `MemberMetrics` 和家族数组映射：
+- 数据由 `ProfileHomeMemberCardContent` 从 `MemberMetrics`、家族数组与家族成员数组映射：
   - 左侧：勋章图片 `fan.pic`、艺人名（`member.artistName`，空时回退 `fan.name`）、等级（`fan.levelText`，空时回退 `member.medal`）、铭牌编号 `member.fanBadge`；
-  - 右侧：两列 `LazyVGrid`，最多取前 4 个家族，每格显示家族名和 `weekHonor` 对应的「荣誉值」。
-- 卡片容器使用系统原生 `GroupBox`、`Button`、`Divider`、`LazyVGrid`、`Text` 和 SF Symbols；由于 iOS 27 的 `GroupBox` 默认表面色与页面分组底色相同，自定义 `GroupBoxStyle` 只把它换成首页其它卡片同款的系统 `secondarySystemGroupedBackground` 圆角表面、16pt 内边距和 20pt 连续圆角。没有成员头像、成员名字和四项指标。
+  - 右侧：两列 `LazyVGrid`，最多取前 4 个家族，每格显示家族名和 `weekHonor` 对应的「荣誉值」；家族列表下方是选中成员所属家族的最多 3 个成员头像。
+- 卡片容器使用系统原生 `GroupBox`、`Button`、`Divider`、`LazyVGrid`、`Text` 和 SF Symbols；由于 iOS 27 的 `GroupBox` 默认表面色与页面分组底色相同，自定义 `GroupBoxStyle` 只把它换成首页其它卡片同款的系统 `secondarySystemGroupedBackground` 圆角表面、16pt 内边距和 20pt 连续圆角。不包含选中成员自己的头像、名字和四项指标。
 - 左侧勋章图片是乐迷皮肤入口：`ProfilePage` 把 `MemberEntries.skins(metrics)` 交给 `onTapMedal`；没有皮肤目的地时图片不包成按钮。
 - 右侧家族格调用 `onTapFamily`，仍进入 `FamilyDetailView`。
+- 家族成员头像由 `ProfileHomeMemberAvatar` 异步加载 `member.pic`，最多显示 3 个；图片未加载 / 加载失败时显示成员昵称首字。`ProfileHomeMemberCardContent` 在构造时将成员数组截取为前 3 个。
 - 旧的 `ProfileTicketCard`（头像咬口、姓名、四项指标、票据轮廓）仍保留给成员详情页使用；用户要求本次只改首页，成员详情页不改。
+
+`ProfileCollectibleSections`（`Features/Profile/ProfileCollectibleShelf.swift`）：
+
+- 位于成员卡与 `ProfileDetailSection` 之间，内部按「票夹」「卡册」顺序显示两个收藏架。
+- 数据来源是媒体库图片（`MediaHub.shared`）；根目录按导航栏标签、页面内数据分层的约定，读取 `<媒体根目录>/首页/票夹` 与 `<媒体根目录>/首页/卡册` 下的图片。分类只匹配按顺序出现的完整目录组件，允许前面有媒体源根路径、后面有更多子目录；按文件名自然排序。
+- 横向列表与影视「继续观看」使用同一组 SwiftUI API：`ScrollView(.horizontal)`、`LazyHStack`、`.scrollTargetLayout()`、`.contentMargins(.horizontal, 20, for: .scrollContent)`、`.scrollTargetBehavior(.viewAligned)`、`.scrollIndicators(.hidden)`、`.scrollClipDisabled()`。
+- 卡片比例按真实对象：票根 2:1（200×100 pt），小卡 55×85（11×17，110×170 pt）；图片使用 `MediaImageStore` 加载并居中裁切。
+- 卡片是原生 `Button`，点开复用 `PhotoViewer` 全屏查看当前收藏架的图片；两个收藏架的图片互不混排。
+- 没有图片时显示一组系统表面说明卡，提示应把图片放到 `首页/票夹` 或 `首页/卡册`；没有手动建立的空目录也会显示该提示。
+- 媒体库根目录约定由 README 的「媒体数据目录」和本节的数据流说明；影视 / 音乐 / 图片页当前仍沿用按类型扫描，本轮未强制按标签目录过滤。
 
 `ProfileDetailSection`（`Features/Profile/ProfileDetailSection.swift`）：
 
@@ -138,6 +151,7 @@
 | `Pages/ProfilePage.swift` | 首页视图、NavigationStack、设置 sheet、路由分发 |
 | `Features/Profile/ProfileViewModel.swift` | 首页状态机与演示数据 |
 | `Features/Profile/ProfileHomeMemberCard.swift` | 首页原生成员卡与数据映射 |
+| `Features/Profile/ProfileCollectibleShelf.swift` | 首页票夹 / 卡册目录筛选、横向收藏架与全屏查看入口 |
 | `Features/Profile/ProfileTicketCard.swift` | 成员详情页仍在使用的旧票据卡 |
 | `Features/Profile/ProfileDetailSection.swift` | 图表 / 乐迷值 / 荣誉记录 |
 | `Features/Profile/MemberEntries.swift` | 成员详情入口与首页乐迷皮肤 / 家族入口的可点条件与路由构造 |
@@ -417,6 +431,11 @@
 5. 扫描完成后调用影视元数据匹配和本地音频标签读取，写入 `library.json`。
 6. 媒体图片走 `MediaImageStore` 异步加载和磁盘缓存。
 
+媒体根目录分类约定：
+
+- 媒体源连接的网盘 / NAS / 系统文件夹作为媒体数据根目录，一级目录按导航栏标签分类（`首页`、`影视`、`音乐`、`图片`），二级目录按页面内数据分类。当前首页已使用 `<根目录>/首页/票夹` 与 `<根目录>/首页/卡册` 两个图片目录；目录内可继续建子文件夹。
+- 首页收藏架只把这两条目录路径下的图片取到对应收藏架，并按文件名自然排序；影视、音乐、图片页仍按现有媒体类型扫描全部已连接源，本轮没有强制它们只读取同名标签目录。
+
 入口关系：
 
 - 影视列表数据源菜单 / 空状态、影视详情、图片空状态 / 工具栏可打开媒体源管理器；
@@ -526,9 +545,14 @@
 
 → `HonorRepository.groupsOf`
 
-→ `ProfileHomeMemberCard` + `ProfileDetailSection`
+→ `FamilyRepository.familyOfMember` / `loadMembers`（选中成员所属家族）
+
+→ `ProfileHomeMemberCard`（含家族成员头像）+ `ProfileDetailSection`
+
+→ 同一页面内的 `ProfileCollectibleSections.task` → `MediaHub.shared.start()` → 按 `首页/票夹`、`首页/卡册` 过滤图片并显示收藏架
 
 - 指标失败时回退到 `AppServices.member` 并显示错误；设置页关闭后强制重载。
+- 家族成员异步加载，成员变化时先清空；旧请求完成时用 `memberId` 和取消状态校验，避免把上一个家族的头像写进当前成员卡。
 - 成员指标包含周榜 / 月榜排名、皮肤数量、奖章数量、乐迷值、近 7 天荣誉等；排名、皮肤访问等由 `MemberMetricsService` 组合多个仓库数据。
 
 ### 10.3 媒体源添加 → 扫描 → 展示
@@ -608,10 +632,12 @@
 
 页面内部的演示参数（如视频详情、音乐资料库、图片查看器）需要先进入对应标签才会生效；根层直接弹出的首页详情和媒体源页面不受当前标签影响。
 
+`-demoProfile` 现在也启用媒体演示库（`MediaDemo.isEnabled` 包含该参数），首页收藏架会显示 `首页/票夹` 和 `首页/卡册` 的演示图片。
+
 | 参数 | 效果 |
 | --- | --- |
 | `-startTab profile` / `video` / `music` / `photos` | 指定首个标签；不带则首页 |
-| `-demoProfile` | 首页填充演示成员、四个家族、艺人勋章图片、图表和荣誉记录 |
+| `-demoProfile` | 首页填充演示成员、四个家族、家族成员头像、票夹 / 卡册演示图片、艺人勋章图片、图表和荣誉记录 |
 | `-demoVideo` | 启用媒体演示库；配合 `-startTab video` 显示演示视频 |
 | `-demoVideoDetail` | 演示模式下自动进入第一条视频的详情 |
 | `-demoMusic` | 启用媒体演示库并显示音乐主页 |
@@ -638,7 +664,7 @@
 
 ### 11.3 测试覆盖
 
-当前 61 个单测，分布如下：
+当前 67 个单测，分布如下：
 
 | 测试文件 | 覆盖内容 |
 | --- | --- |
@@ -647,7 +673,8 @@
 | `Tests/BlankTabViewTests/DetailLogicTests.swift` | 皮肤 Codable、皮肤缓存只留有效图片、成员隔离、模块解析、`DayLabels` |
 | `Tests/BlankTabViewTests/MediaTests.swift` | 媒体类型识别、电影 / 剧集文件名解析、图片源缓存键隔离、WebDAV XML 解析、观看进度计算与相对时间 |
 | `Tests/BlankTabViewTests/MusicTests.swift` | LRC 多时间戳 / 偏移 / 翻译合并、无时间戳回退、网易云响应解码、歌单存储与喜爱切换 |
-| `Tests/BlankTabViewTests/ProfileHomeMemberCardTests.swift` | 首页成员卡的勋章图片 / 等级 / NO 铭牌映射、回退字段、家族最多四项、空数据占位 |
+| `Tests/BlankTabViewTests/ProfileHomeMemberCardTests.swift` | 首页成员卡的勋章图片 / 等级 / NO 铭牌映射、回退字段、家族最多四项、成员头像最多三个、空数据占位 |
+| `Tests/BlankTabViewTests/ProfileCollectiblesTests.swift` | 首页票夹 / 卡册目录筛选、层级顺序、URL 编码、文件名排序、票根 2:1 与小卡 11:17 比例 |
 | `Tests/BlankTabViewTests/ProfileCardMetricsTests.swift` | 成员详情页旧票据卡的几何参数、头像定位、侧边缺口形状 |
 
 ### 11.4 构建与 CI
@@ -668,6 +695,7 @@
 | 音乐播放条 / 全屏播放器挂载位置 | `App/RootTabView.swift`，实现接口在 `Features/Music/FrontAMMusicHost.swift` |
 | 首页页面入口 | `Pages/ProfilePage.swift` |
 | 首页成员卡 | `Features/Profile/ProfileHomeMemberCard.swift` |
+| 首页票夹 / 卡册收藏架 | `Features/Profile/ProfileCollectibleShelf.swift` |
 | 成员详情页旧票据卡 | `Features/Profile/ProfileTicketCard.swift`，几何在 `Components/ProfileCard.swift` |
 | 首页近 7 天图表 | `Features/Profile/ProfileDetailSection.swift` + `Components/SwiftUICharts.swift` |
 | 首页详情路由表 | `Features/Profile/ProfileDestination.swift` |

@@ -12,7 +12,8 @@ enum MediaDemo {
             "-demoVideo", "-demoMusic", "-demoPhotos", "-demoSources",
             "-demoVideoDetail", "-demoNowPlaying", "-demoPhotoViewer", "-demoMedia",
             "-demoAddSource", "-demoMusicLibrary", "-demoLyrics",
-            "-demoMusicPlaylist", "-demoMusicSearch", "-demoMusicPlayer"
+            "-demoMusicPlaylist", "-demoMusicSearch", "-demoMusicPlayer",
+            "-demoProfile"
         ]
         return flags.contains { arguments.contains($0) }
     }
@@ -161,7 +162,7 @@ enum MediaDemo {
 
     private static let images: [MediaItem] = {
         let offsets = [0, 1, 2, 3, 9, 10, 11, 12, 35, 36, 37, 38]
-        return offsets.enumerated().map { index, offset in
+        var list = offsets.enumerated().map { index, offset in
             var item = MediaItem(
                 id: "demo-image-\(index + 1)",
                 connectionId: icloudID,
@@ -174,5 +175,41 @@ enum MediaDemo {
             item.size = Int64(2_400_000 + index * 133_000)
             return item
         }
+
+        let ticketAssets = [
+            "demo-backdrop-1", "demo-backdrop-2", "demo-backdrop-3", "demo-backdrop-4"
+        ]
+        for (index, asset) in ticketAssets.enumerated() {
+            var item = MediaItem(
+                id: "demo-ticket-\(index + 1)",
+                connectionId: nasID,
+                path: "/首页/票夹/票根-\(index + 1).jpg",
+                name: "票根-\(index + 1).jpg",
+                kind: .image
+            )
+            item.posterAssetName = asset
+            item.modifiedAt = day(index)
+            item.size = Int64(1_800_000 + index * 90_000)
+            list.append(item)
+        }
+
+        let cardAssets = [
+            "demo-poster-1", "demo-poster-2", "demo-poster-3", "demo-poster-4", "demo-poster-5"
+        ]
+        for (index, asset) in cardAssets.enumerated() {
+            var item = MediaItem(
+                id: "demo-card-\(index + 1)",
+                connectionId: nasID,
+                path: "/首页/卡册/小卡-\(index + 1).jpg",
+                name: "小卡-\(index + 1).jpg",
+                kind: .image
+            )
+            item.posterAssetName = asset
+            item.modifiedAt = day(index + 2)
+            item.size = Int64(1_200_000 + index * 70_000)
+            list.append(item)
+        }
+
+        return list
     }()
 }

@@ -10,12 +10,14 @@ final class ProfileViewModel: ObservableObject {
     @Published private(set) var families: [Family] = []
     @Published private(set) var metrics: MemberMetrics?
     @Published private(set) var honorGroups: [HonorDayGroup] = []
+    @Published private(set) var familyMembers: [Member] = []
     @Published private(set) var loading = true
     @Published private(set) var error: String?
     @Published private(set) var memberId: String?
 
     private var lastMemberId: String?
     private var refreshedFamilyStats = false
+    private var familyMembersTask: Task<Void, Never>?
 
     func load(force: Bool = false) async {
         // 仅用于 CI 截图与 SwiftUI 图表核对：填充一套完整的「我的」页演示数据。
@@ -49,12 +51,16 @@ final class ProfileViewModel: ObservableObject {
         if changed {
             metrics = nil
             honorGroups = []
+            familyMembers = []
             error = nil
         }
 
         guard let resolved else {
             metrics = nil
             honorGroups = []
+            familyMembersTask?.cancel()
+            familyMembersTask = nil
+            familyMembers = []
             loading = false
             return
         }
@@ -75,11 +81,33 @@ final class ProfileViewModel: ObservableObject {
             honorGroups = services.honors.groupsOf(fallback.title)
             self.error = error.localizedDescription
         }
+        let currentMember = metrics?.member ?? services.member(resolved)
+        loadFamilyMembersIfNeeded(memberId: resolved, familyId: currentMember.familyId)
         loading = false
+    }
+
+    /// 首页成员卡只展示选中成员所属家族的前三个头像；加载失败时保留已有缓存。
+    private func loadFamilyMembersIfNeeded(memberId: String, familyId: String) {
+        familyMembersTask?.cancel()
+        guard let family = services.families.familyOfMember(
+            memberId,
+            hintFamilyId: familyId.isEmpty ? nil : familyId
+        ) else {
+            familyMembers = []
+            return
+        }
+        familyMembersTask = Task { [weak self] in
+            guard let self else { return }
+            guard let members = try? await self.services.families.loadMembers(family) else { return }
+            guard !Task.isCancelled, self.memberId == memberId else { return }
+            self.familyMembers = members
+        }
     }
 
     /// 演示数据：成员卡、近 7 天图表、乐迷值与荣誉记录都有内容。
     private func loadDemo() {
+        familyMembersTask?.cancel()
+        familyMembersTask = nil
         families = [
             Family(
                 id: "demo-family",
@@ -121,6 +149,21 @@ final class ProfileViewModel: ObservableObject {
             familyId: "demo-family"
         )
         var metrics = MemberMetrics(member: member, familyName: "石榴裙")
+        familyMembers = [
+            member,
+            Member(
+                itemId: "demo-member-2",
+                title: "阿梨",
+                artistName: "虞书欣",
+                familyId: "demo-family"
+            ),
+            Member(
+                itemId: "demo-member-3",
+                title: "月亮邮差",
+                artistName: "虞书欣",
+                familyId: "demo-family"
+            )
+        ]
         metrics.weekRank = 12
         metrics.monthRank = 8
         metrics.weekTabName = "周榜"

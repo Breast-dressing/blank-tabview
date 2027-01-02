@@ -81,4 +81,18 @@ final class ProfileHomeMemberCardTests: XCTestCase {
         XCTAssertEqual(content.medalNameplate, "--")
         XCTAssertTrue(content.families.isEmpty)
     }
+
+    func testLimitsMemberAvatarsToThree() {
+        let members = (1...4).map { index in
+            Member(itemId: "member-\(index)", title: "成员\(index)")
+        }
+
+        let content = ProfileHomeMemberCardContent(
+            metrics: MemberMetrics(member: Member()),
+            families: [],
+            members: members
+        )
+
+        XCTAssertEqual(content.members.map(\.id), ["member-1", "member-2", "member-3"])
+    }
 }

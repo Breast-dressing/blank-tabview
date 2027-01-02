@@ -25,6 +25,7 @@ struct ProfilePage: View {
             ) {
                 VStack(alignment: .leading, spacing: 16) {
                     cardSlot
+                    ProfileCollectibleSections()
 
                     if let metrics = model.metrics, model.error == nil {
                         ProfileDetailSection(
@@ -91,7 +92,8 @@ struct ProfilePage: View {
             ProfileHomeMemberCard(
                 content: ProfileHomeMemberCardContent(
                     metrics: metrics,
-                    families: model.families
+                    families: model.families,
+                    members: model.familyMembers
                 ),
                 weekHonor: { model.weekHonor(of: $0) },
                 onTapMedal: tap(MemberEntries.skins(metrics)),

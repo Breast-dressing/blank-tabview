@@ -1,16 +1,17 @@
 # 点点 · TabView + 媒体库（含「首页」成员页业务逻辑与详情页）
 
-SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每页顶部左侧显示标题；「首页」（原「我的」）标题下方是**原生成员卡**：左侧为艺人勋章图片、艺人名字、等级和 NO 铭牌，右侧为最多两行、每行两个的家族（显示家族名与本周荣誉值）；成员头像、名字和四项指标不再显示。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。四个标签全部直接显示在原生底栏，没有「更多」或额外空白标签；App 默认启动页为有内容的「首页」。
+SwiftUI 工程：`TabView` 四页（首页、影视、音乐、图片），每页顶部左侧显示标题；「首页」（原「我的」）标题下方是**原生成员卡**：左侧为艺人勋章图片、艺人名字、等级和 NO 铭牌，右侧为最多两行、每行两个的家族（显示家族名与本周荣誉值），家族列表下方是选中成员所属家族的最多三个成员头像。成员卡下方是票夹、卡册两个原生横向图片收藏架；成员自己的头像、名字和四项指标不在首页成员卡上显示。不包含 App 图标资源。用 **Xcode 27.2 / iOS 27.2 SDK** 构建。四个标签全部直接显示在原生底栏，没有「更多」或额外空白标签；App 默认启动页为有内容的「首页」。
 
 | Tab | 页面文件 | 内容 |
 | --- | --- | --- |
-| 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 原生成员卡 + 近 7 天荣誉图表 + 荣誉记录；成员卡左侧勋章图片进乐迷皮肤，右侧家族格进家族详情（原「我的」页） |
+| 首页 | `Pages/ProfilePage.swift` | 左上角标题“首页” + 原生成员卡（家族成员头像）+ 票夹 / 卡册横向收藏架 + 近 7 天荣誉图表 + 荣誉记录；成员卡左侧勋章图片进乐迷皮肤，右侧家族格进家族详情（原「我的」页） |
 | 影视 | `Features/Media/VideoLibraryView.swift` | 系统分组背景、原生工具栏左侧大标题「影视」+ 右侧搜索与数据源两组按钮（数据源显示名称）、顶部「继续观看」原生横滑列表、全部影片、同款封面镜像头图的详情与 AVKit 播放，自动匹配海报 / 简介 / 评分（原「视频」页） |
 | 音乐 | `Features/Music/MusicLibraryView.swift` | 直接使用 FrontAMPages 原版 `HomeFeedView`（主页）、`LibraryHomeView`（资料库）与 `PlaylistDetailView`（歌单）；迷你播放条 / 播放弹窗、全屏播放器 / 歌词 / 队列直接使用 FrontAM 原版组件，在线数据使用 NeoMusic 原版客户端 |
 | 图片 | `Features/Media/PhotoLibraryView.swift` | 按月份分组的相册网格与全屏缩放查看器 |
 
 - 页面标题由系统工具栏标题渲染；页面骨架 `Components/PageScaffold.swift` 负责左上对齐、背景与可选滚动（`scroll: true`）。`Components/PageTitle.swift` 仍在仓库里，但当前生产路径没有使用它。
 - 首页成员卡在 `Features/Profile/ProfileHomeMemberCard.swift`，使用 SwiftUI 原生 `GroupBox`；旧的异形圆角票据卡仍在 `Components/ProfileCard.swift`，继续供成员详情页复用（`RoundedRectangle(cornerRadius: 28)`、左上角头像缺口、`ProfileCardMetrics` 几何参数）。
+- 首页票夹 / 卡册在 `Features/Profile/ProfileCollectibleShelf.swift`：从媒体库图片中按 `<根目录>/首页/票夹` 与 `<根目录>/首页/卡册` 筛选，横向滚动复用影视「继续观看」的同一组 SwiftUI 原生 API；票根 2:1，小卡 55:85（11:17），卡片可点开全屏查看。
 - Tab 定义集中在 `AppTab.swift`（标题、SF Symbol、raw value 顺序），`RootTabView.swift` 用 `Tab(title:systemImage:value:)` 只挂四个页面，顺序为「首页、影视、音乐、图片」；旧首页/搜索空白页和「更多」入口已删除。
 
 ## 文档
@@ -39,6 +40,25 @@ UI 完全用原生 SwiftUI 重做（不使用 Flutter 的布局与组件），�
 | 页面状态机 / 原生成员卡 / 图表与记录 / 设置页 | `Features/Profile/` |
 
 行为对齐 Flutter 版：选中成员变化时清空并重拉；无成员直接结束；已读缓存优先，`force` 绕过；`_openSettings` 保存后 `invalidate()` 再强制重拉；家族本周荣誉优先用成员荣誉汇总，否则回退家族页 `weekHonor`；勋章馆 / 排行榜 / 皮肤均带 TTL 缓存与去重。
+
+## 媒体数据目录
+
+媒体库连接的网盘 / NAS / 系统文件夹作为媒体数据的根目录，先按导航栏标签建一级目录，再按页面数据建二级目录：
+
+```
+<媒体根目录>/
+  首页/
+    票夹/
+    卡册/
+  影视/
+  音乐/
+  图片/
+```
+
+- 首页两个收藏架读取 `<媒体根目录>/首页/票夹` 和 `<媒体根目录>/首页/卡册` 下的图片；二级目录内可继续建子文件夹，图片按文件名自然排序，缺失目录时保留空态提示。
+- 卡片比例固定：票根横版 2:1（200×100 pt），小卡竖版 55:85（11:17，110×170 pt）；图片居中裁切填入。
+- 两个收藏架的横向列表使用与影视「继续观看」相同的原生 SwiftUI API（`ScrollView` + `LazyHStack` + `scrollTargetLayout` + `contentMargins` + `scrollTargetBehavior`）。
+- 影视 / 音乐 / 图片页仍按原有的媒体类型扫描方式工作，本轮未限制它们只读取同名标签目录。
 
 ## 详情页（从成员卡 / 成员详情等进入）
 
@@ -136,7 +156,7 @@ CI 由 [ios-ci-workflows](https://github.com/wenjinliuu/ios-ci-workflows) 的约
 - 工具链：`/Applications/Xcode_27.2.app`，iOS 27.2 SDK，模拟器 iPhone 18 Pro (iOS 27.2)
 - 工程：XcodeGen 2.46.0 生成 `BlankTabView.xcodeproj`（`.xcodeproj` 不提交）
 - 产物：Release、**无签名** `BlankTabView-unsigned.ipa`，上传到 Actions artifact `unsigned-ipa` 与 Release `unsigned-ipa`（构建日志在 Release `ci-logs`）
-- 测试：61 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析、首页成员卡的勋章 / 家族数据映射、媒体类型识别、文件名解析、图片缓存键、WebDAV XML 解析、观看进度，以及 LRC 多时间戳 / 偏移 / 翻译合并、网易云响应解码、歌单存储与喜爱切换
+- 测试：67 个单测覆盖签名单测参考值、家族链接归一化、格式化、SSR 解析、模型展示值、荣誉分组与每日合计、皮肤缓存与模块解析、首页成员卡的勋章 / 家族数据映射与成员头像上限、首页收藏目录筛选 / 排序 / 比例、媒体类型识别、文件名解析、图片缓存键、WebDAV XML 解析、观看进度，以及 LRC 多时间戳 / 偏移 / 翻译合并、网易云响应解码、歌单存储与喜爱切换
 
 本地不需要 Mac；改代码 push 后读 Actions 的 Build & Test 报告。
 
@@ -181,4 +201,4 @@ Tests/BlankTabViewTests/         # 卡片几何、签名、链接、格式化、
 - `-demoVideoDetail`、`-demoNowPlaying`、`-demoPhotoViewer`：影视详情、正在播放、全屏图片查看器。
 - `-demoMusicLibrary`、`-demoLyrics`、`-demoMusicPlaylist`：原版资料库、逐行歌词、歌单详情；原版主页使用 `-demoMusic`。
 - `-demoSources`、`-demoAddSource`：媒体源管理与添加 WebDAV / 系统文件夹表单。
-- `-demoProfile`：带数据的「首页」页（原「我的」），用于核对近 7 天荣誉柱状图。
+- `-demoProfile`：带数据的「首页」页（原「我的」），用于核对家族成员头像、票夹 / 卡册收藏架和近 7 天荣誉柱状图。
